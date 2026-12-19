@@ -58,3 +58,44 @@ On this Windows host, PostgreSQL 18 and 19 directories each contain `psql.exe` a
 ## DB-01B.2 workflow B: existing InterviewLog database
 
 Obtain explicit authorization before connecting. Establish a tested backup and restoration plan. Inspect the live schema using read-only operations, then compare all tables, columns, types, nullability, defaults, constraints, indexes, enums and foreign-key actions with this declared baseline. Record differences and prepare a data-preserving reconciliation or adoption plan. Obtain approval before changing schema or migration history. Matching table names alone do not prove compatibility. Do not manually mark `0001-initial-schema.js` applied before the schema has been fully verified.
+
+## DB-01B.2 authorized disposable verification
+
+The original approved target on port 5432 could not authenticate with the dedicated role; no query ran there. The owner then explicitly approved a **separate PostgreSQL 19 cluster** on `127.0.0.1:55432`, with database `interviewlog_migration_test` and role `interviewlog_test_user`. Its data and nonsecret target manifest are under the ignored `.local-postgres-db01b2/` directory. Random credentials were generated in a separate temporary directory outside the repository; the manifest records their location without their values. The cluster remains running and is intentionally retained for review. Existing PostgreSQL services on ports 5432 and 5433 were not changed.
+
+The isolated cluster was initialized with PostgreSQL 19.0, bound only to `127.0.0.1:55432`. The dedicated login role has no superuser, createdb, createrole or replication privileges and owns the new database. Before migration, a read-only catalog check showed `public` had no tables, constraints, indexes, enum types or history. The connected database, user, session user, address, port, schema and CREATE privilege matched the approved target.
+
+The first identity check against the isolated administrator connection exposed a PostgreSQL representation detail: `inet_server_addr()::text` includes `/32` for IPv4. The runner now uses `host(inet_server_addr())` to compare the bare address. The failed check preceded role/database creation; after this targeted correction, provisioning and migration succeeded.
+
+The generated local credentials are outside tracked source. Commands use the manifest's `passFile` path through `PGPASSFILE`, plus `MIGRATION_USE_PGPASS=I_USE_LOCAL_PGPASS`; `MIGRATION_DB_PASS` and `PGPASSWORD` remain unset. The runner never reads the application's `.env` and refuses a pgpass file inside the repository. Do not copy generated credentials into source or chat.
+
+The explicit, nonsecret target settings are `MIGRATION_DB_HOST=127.0.0.1`, `MIGRATION_DB_PORT=55432`, `MIGRATION_DB_NAME=interviewlog_migration_test`, `MIGRATION_DB_USER=interviewlog_test_user`, `MIGRATION_EXPECTED_DB_NAME=interviewlog_migration_test`, and `MIGRATION_DISPOSABLE_CONFIRM=I_AUTHORIZE_DISPOSABLE_DATABASE`. The integration suite additionally requires `MIGRATION_INTEGRATION_CONFIRM=I_AUTHORIZE_SYNTHETIC_WRITES`. These values do not authorize any other database.
+
+The following sequence ran from `backend` with those settings supplied in the process environment:
+
+1. `npm.cmd run migrate:catalog` confirmed the approved identity and empty schema.
+2. `npm.cmd run migrate:apply` applied `0001-initial-schema.js` exactly once.
+3. `npm.cmd run migrate:catalog` captured eight application tables, `SequelizeMeta`, 81 application columns, declared enum values, foreign keys, unique constraints and indexes.
+4. `npm.cmd run test:postgres` passed 12 real model/catalog tests. Synthetic records were in rollback transactions. The default `npm.cmd test` remains offline.
+5. A snapshot before a second `npm.cmd run migrate:apply` matched the post-run snapshot byte-for-byte as parsed catalog data. The second run applied no migrations; history remained one row and all eight application tables contained zero rows.
+
+| Model/table | Verified physical PostgreSQL properties | Result |
+|---|---|---|
+| College / `colleges` | 4 columns; UUID primary key; required name and unique constraint | MATCH |
+| User / `users` | 16 columns; unique email; college FK with CASCADE delete; role and avatar enums/defaults | MATCH |
+| Interview / `interviews` | 14 columns; user/college FKs; moderation enums; `CURRENT_TIMESTAMP(6)` defaults | MATCH |
+| Friendship / `friendships` | 9 columns; four user FKs with declared delete actions; unique canonical pair index | MATCH |
+| Conversation / `conversations` | 10 columns; two user FKs; unique pair and last-message index; unread defaults | MATCH |
+| Message / `messages` | 8 columns; conversation/user FKs; status enum; three declared indexes | MATCH |
+| EmailVerification / `email_verifications` | 14 columns; unique email/token; required expiry and token | MATCH |
+| PasswordReset / `password_resets` | 6 columns; unique token; required expiry | MATCH |
+
+Catalog comparison tested physical types, nullability, SQL defaults, timestamp precision (6), enum values and capitalization, foreign-key definitions and actions, unique constraints and explicit indexes against initialized model metadata. Application-side UUID generation was exercised; no server-side UUID default appeared. Constraint-name differences were not treated as semantic differences. No schema mismatch was found on this fresh target.
+
+The runner checks `current_database()`, `current_user`, `session_user`, `current_schema()`, server port and address, schema CREATE privilege, and non-superuser status before writes. It rejects a partially created baseline, unexpected tables, or a full baseline without exactly one recorded initial version. It does not currently serialize concurrent runners: run only one migration process at a time. An authentication or SQL failure must be investigated from the target identity and read-only catalog state; do not auto-drop tables, delete history, rerun a destructive rollback, or mark a migration applied to bypass the guard. The schema transaction and Umzug history write form an interruption boundary; a committed schema without history requires a reviewed recovery plan.
+
+The owner separately approved `interviewlog_migration_guard_test` on this same isolated cluster. A read-only check confirmed it was absent before creation and empty immediately afterward. The dedicated test role then created only a synthetic `users` table and `SequelizeMeta` containing one forged `0001-initial-schema.js` row. The guarded `migrate:apply` command exited 1 with the expected partial-baseline refusal, before Umzug ran. A post-rejection catalog check still showed only those two tables, the same one history row, and zero `users` records. This demonstrates that a history row cannot silently bypass the existing-schema guard. The guard-test database is retained for review; no cleanup or rollback was performed.
+
+### Existing database adoption planning only
+
+For the original database, first obtain separate authorization for a connection and verify database, host, port, current role and server identity. Provision a read-only inspection role limited to catalog and schema reads. Produce an authorized schema-only inventory of tables, columns, types, enum labels, defaults, constraints and indexes. Create a secure backup under an approved retention and access plan, then restore it into an isolated target and check that the restore is usable. Compare the inventory and restored schema to this baseline, including record-level checks for values that would violate candidate constraints or non-null requirements. Document every difference. If fully compatible, prepare a separately reviewed baseline-history adoption action; never insert history merely because table names match. Handle drift with reviewed, forward-only migrations that preserve existing records. Agree on a restore and incident procedure before any approved schema or history write. This task performs none of these actions against the original database.

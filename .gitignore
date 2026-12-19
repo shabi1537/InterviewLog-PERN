@@ -33,3 +33,4 @@ pnpm-debug.log*
 Thumbs.db
 *.tmp
 *.swp
+.local-postgres-db01b2/

@@ -7,7 +7,9 @@
     "start": "nodemon server.js",
     "test": "node --test tests/*.test.js",
     "migrate:inspect": "node scripts/migrate.js inspect",
-    "migrate:apply": "node scripts/migrate.js apply"
+    "migrate:apply": "node scripts/migrate.js apply",
+    "migrate:catalog": "node scripts/inspect-schema.js",
+    "test:postgres": "node --test tests/integration/*.test.js"
   },
   "keywords": [],
   "author": "",

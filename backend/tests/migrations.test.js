@@ -115,6 +115,12 @@ test('MIG-TEST-07 missing or ambiguous target configuration is rejected', () => 
     target.MIGRATION_DISPOSABLE_CONFIRM = 'I_AUTHORIZE_DISPOSABLE_DATABASE';
     target.DB_NAME = target.MIGRATION_DB_NAME;
     assert.throws(() => runner.requireDisposableTarget(target), /application database/);
+    delete target.DB_NAME;
+    target.MIGRATION_DB_HOST = 'example.invalid';
+    assert.throws(() => runner.requireDisposableTarget(target), /loopback/);
+    target.MIGRATION_DB_HOST = '127.0.0.1';
+    delete target.MIGRATION_DB_PASS;
+    assert.throws(() => runner.requireDisposableTarget(target), /explicit password or approved local pgpass/);
 });
 
 test('MIG-TEST-08 ordinary startup does not import the migration runner', () => {
@@ -140,12 +146,43 @@ test('MIG-TEST-09 pre-existing application tables are rejected before schema cre
 
 test('migration state requires a recorded initial version before allowing populated tables', async () => {
     const sequelize = {
-        getQueryInterface: () => ({ showAllTables: async () => ['users', 'SequelizeMeta'] }),
+        getQueryInterface: () => ({ showAllTables: async () => [...migration.applicationTables, 'SequelizeMeta'] }),
         query: async () => [],
     };
     await assert.rejects(runner.assertSafeMigrationState(sequelize), /schema adoption/);
     sequelize.query = async () => [{ name: '0001-initial-schema.js' }];
     await runner.assertSafeMigrationState(sequelize);
+});
+
+test('migration state rejects partial tables, unexpected tables, and orphan history', async () => {
+    const sequelize = {
+        getQueryInterface: () => ({ showAllTables: async () => ['users', 'SequelizeMeta'] }),
+        query: async () => [{ name: '0001-initial-schema.js' }],
+    };
+    await assert.rejects(runner.assertSafeMigrationState(sequelize), /neither empty nor a complete/);
+    sequelize.getQueryInterface = () => ({ showAllTables: async () => ['unexpected_table'] });
+    await assert.rejects(runner.assertSafeMigrationState(sequelize), /neither empty nor a complete/);
+    sequelize.getQueryInterface = () => ({ showAllTables: async () => ['SequelizeMeta'] });
+    await assert.rejects(runner.assertSafeMigrationState(sequelize), /neither empty nor a complete/);
+});
+
+test('connected identity guard rejects a different database, port, role, or schema', async () => {
+    const target = { name: 'interviewlog_migration_test', user: 'interviewlog_test_user', host: '127.0.0.1', port: 5432 };
+    const identity = {
+        database_name: target.name, role_name: target.user, session_role: target.user,
+        schema_name: 'public', server_port: 5432, server_address: target.host,
+        can_create: true, is_superuser: false,
+    };
+    const sequelize = { query: async () => [identity] };
+    assert.equal(await runner.verifyConnectedTarget(sequelize, target), identity);
+    for (const mismatch of [
+        { database_name: 'other' }, { role_name: 'postgres' }, { session_role: 'postgres' },
+        { schema_name: 'other' }, { server_port: 5433 }, { server_address: '127.0.0.2' },
+        { can_create: false }, { is_superuser: true },
+    ]) {
+        sequelize.query = async () => [{ ...identity, ...mismatch }];
+        await assert.rejects(runner.verifyConnectedTarget(sequelize, target), /identity/);
+    }
 });
 
 test('initial rollback refuses destructive table removal', async () => {
@@ -167,5 +204,40 @@ test('Umzug records the initial version and does not apply it twice with offline
     assert.deepEqual((await migrator.up()).map(({ name }) => name), ['0001-initial-schema.js']);
     assert.deepEqual(created, migration.applicationTables);
     assert.deepEqual(await migrator.up(), []);
+    assert.deepEqual(created, migration.applicationTables);
+});
+
+test('a schema operation failure stops the migration before later tables', async () => {
+    const created = [];
+    const queryInterface = {
+        async showAllTables() { return []; },
+        async createTable(name) {
+            created.push(name);
+            if (name === 'users') throw new Error('synthetic SQL failure');
+        },
+        async addIndex() {},
+    };
+    const sequelize = { transaction: async (callback) => callback('synthetic-transaction') };
+    await assert.rejects(migration.up({ context: { queryInterface, sequelize } }), /synthetic SQL failure/);
+    assert.deepEqual(created, ['colleges', 'users']);
+});
+
+test('a history-write failure is surfaced for investigation', async () => {
+    const created = [];
+    const queryInterface = {
+        async showAllTables() { return []; },
+        async createTable(name) { created.push(name); },
+        async addIndex() {},
+    };
+    const sequelize = {
+        getQueryInterface: () => queryInterface,
+        transaction: async (callback) => callback('synthetic-transaction'),
+    };
+    const storage = {
+        async executed() { return []; },
+        async logMigration() { throw new Error('synthetic history failure'); },
+        async unlogMigration() {},
+    };
+    await assert.rejects(runner.createMigrator(sequelize, storage).up(), /synthetic history failure/);
     assert.deepEqual(created, migration.applicationTables);
 });
