@@ -1,0 +1,552 @@
+rtk query me mutation aur query k case me hme kuch fields milti h jasie isLoading error, isFetching , data aur bhi bhot sari mujhe sari field ache se explain kro 
+
+RTK Query me **query** aur **mutation** dono ke sath kuch common aur kuch alag-alag fields (states) milti hain. Main sabko **simple Hinglish + examples** ke sath explain kar raha hoon taaki clear ho jaye 👇
+
+---
+
+## 1️⃣ RTK Query – Query ke fields
+
+(Jab aap `useGetUsersQuery()` jaise hooks use karte ho)
+
+### 🔹 Common Query Hook Example
+
+```js
+const {
+  data,
+  error,
+  isLoading,
+  isFetching,
+  isSuccess,
+  isError,
+  refetch,
+} = useGetUsersQuery();
+```
+
+### ✅ Query Fields Explained
+
+### 1. `data`
+
+* API se jo response aata hai
+* Successful request ke baad available hota hai
+
+```js
+data?.users.map(user => user.name)
+```
+
+---
+
+### 2. `isLoading`
+
+* **First time** jab API call hoti hai tab `true`
+* Sirf initial load ke liye hota hai
+
+👉 Example:
+
+```js
+if (isLoading) return <Loader />;
+```
+
+📝 **Note**: Sirf first request me true hota hai
+
+---
+
+### 3. `isFetching`
+
+* Jab bhi API dobara call ho rahi ho
+  (refetch, cache invalidation, background refresh)
+
+👉 Example:
+
+```js
+if (isFetching) console.log("Data refreshing...");
+```
+
+🧠 Difference samjho:
+
+| Case           | isLoading | isFetching |
+| -------------- | --------- | ---------- |
+| First API call | true      | true       |
+| Refetch        | false     | true       |
+
+---
+
+### 4. `isSuccess`
+
+* Jab API successfully complete ho jaye
+* `data` available hota hai
+
+```js
+if (isSuccess) console.log("Data aa gaya");
+```
+
+---
+
+### 5. `isError`
+
+* Agar API fail ho jaye
+* Tab `error` bhi milega
+
+```js
+if (isError) console.log(error);
+```
+
+---
+
+### 6. `error`
+
+* Error ka full object
+* Status code, message etc hota hai
+
+```js
+error?.status
+error?.data?.message
+```
+
+---
+
+### 7. `refetch`
+
+* Manually API dobara call karne ke liye
+
+```js
+<button onClick={refetch}>Reload</button>
+```
+
+---
+
+## 2️⃣ RTK Query – Mutation ke fields
+
+(Jaise `useAddUserMutation()`)
+
+### 🔹 Mutation Hook Example
+
+```js
+const [
+  addUser,
+  {
+    data,
+    error,
+    isLoading,
+    isSuccess,
+    isError,
+    reset,
+  }
+] = useAddUserMutation();
+```
+
+---
+
+### ✅ Mutation Fields Explained
+
+### 1. `addUser`
+
+* Ye ek function hota hai jo API trigger karta hai
+
+```js
+addUser({ name: "Rahul" });
+```
+
+---
+
+### 2. `isLoading`
+
+* Jab mutation chal rahi hoti hai (submit time)
+
+```js
+<button disabled={isLoading}>Submit</button>
+```
+
+---
+
+### 3. `isSuccess`
+
+* Mutation successful hone ke baad true
+
+```js
+if (isSuccess) alert("User added!");
+```
+
+---
+
+### 4. `isError`
+
+* Mutation fail hone par true
+
+---
+
+### 5. `data`
+
+* Mutation ka response (POST/PUT ke baad)
+
+---
+
+### 6. `error`
+
+* Agar error aaye to details
+
+---
+
+### 7. `reset`
+
+* Mutation state ko reset karta hai
+
+```js
+reset();
+```
+
+🧠 Use case:
+
+* Form submit ke baad state clear karna
+
+---
+
+## 3️⃣ Extra Important Fields (Advanced)
+
+### 🔹 `status`
+
+* String form me state deta hai
+
+```js
+status === "pending" | "fulfilled" | "rejected"
+```
+
+---
+
+### 🔹 `currentData`
+
+* Cached data (jab naya fetch chal raha ho)
+
+---
+
+### 🔹 `fulfilledTimeStamp`
+
+* Kab request successful hui thi (timestamp)
+
+---
+
+## 4️⃣ Query vs Mutation – Quick Comparison
+
+| Feature        | Query | Mutation |
+| -------------- | ----- | -------- |
+| Auto call      | ✅     | ❌        |
+| Cache          | ✅     | ❌        |
+| isFetching     | ✅     | ❌        |
+| refetch        | ✅     | ❌        |
+| Manual trigger | ❌     | ✅        |
+
+---
+
+## 5️⃣ Real-life Example Socho 🧠
+
+* **Query** = Data lana (GET users)
+* **Mutation** = Data change karna (ADD/UPDATE/DELETE)
+
+---
+
+Agar tum chaho to next mai:
+
+* RTK Query **cache system**
+* **invalidatesTags / providesTags**
+* **real project example**
+* ya **interview questions**
+
+bata sakta hoon 👍
+-----------------------------------------------------------------------
+
+
+ye isLoading and isLoading m bhot confusion h mujhe example k sath simple wordss m smjhao
+
+Lagta hai tum **`isLoading` aur `isFetching`** bolna chah rahe ho (message me typo ho gaya 😊).
+Chalo **bilkul basic + real-life example** se clear karta hoon. Ye confusion almost sabko hota hai 👍
+
+---
+
+## 🧠 One-line me difference
+
+> **`isLoading` = pehli baar data aa raha hai**
+> **`isFetching` = data already hai, bas update ho raha hai**
+
+---
+
+## 🧍 Real Life Example (Restaurant 🍽️)
+
+Socho tum restaurant gaye:
+
+### 🟢 Case 1: First time order diya
+
+* Khana abhi tak aaya hi nahi
+* Tum bhookhe baithe ho 😄
+
+👉 RTK Query:
+
+```js
+isLoading = true
+isFetching = true
+data = undefined
+```
+
+---
+
+### 🟡 Case 2: Khana aa gaya (data mil gaya)
+
+* Ab tum kha rahe ho 😋
+
+👉 RTK Query:
+
+```js
+isLoading = false
+isFetching = false
+data = available
+```
+
+---
+
+### 🔄 Case 3: Tumne same dish dobara mangayi (refetch)
+
+* Purana khana table pe hai
+* Naya khana kitchen me ban raha hai
+
+👉 RTK Query:
+
+```js
+isLoading = false   ❌
+isFetching = true   ✅
+data = old data available
+```
+
+---
+
+## 🔥 Technical Example (React + RTK Query)
+
+### Query Hook
+
+```js
+const {
+  data,
+  isLoading,
+  isFetching,
+  refetch
+} = useGetUsersQuery();
+```
+
+---
+
+### UI Behavior Samjho
+
+### 🔹 `isLoading` use kab kare?
+
+👉 Jab **screen bilkul blank** ho
+
+```js
+if (isLoading) {
+  return <h2>Loading first time...</h2>;
+}
+```
+
+---
+
+### 🔹 `isFetching` use kab kare?
+
+👉 Jab **data dikhate hue refresh ho raha ho**
+
+```js
+{isFetching && <small>Refreshing...</small>}
+```
+
+---
+
+### 🔹 Complete Example
+
+```js
+if (isLoading) {
+  return <Loader />;
+}
+
+return (
+  <>
+    {isFetching && <p>Updating data...</p>}
+    {data.map(user => (
+      <p key={user.id}>{user.name}</p>
+    ))}
+    <button onClick={refetch}>Refresh</button>
+  </>
+);
+```
+
+---
+
+## 📊 Side-by-Side Table
+
+| Situation          | isLoading | isFetching |
+| ------------------ | --------- | ---------- |
+| First API call     | true      | true       |
+| Data aa gaya       | false     | false      |
+| Refetch            | false     | true       |
+| Background refresh | false     | true       |
+
+---
+
+## 🧠 Simple Rule Yaad Rakho
+
+> ❌ **Loader pura page ke liye** → `isLoading`
+> 🔄 **Chota spinner / refresh text** → `isFetching`
+
+---
+
+Agar chaho to mai:
+
+* mutation me `isLoading` kyun hota hai
+* ya diagram bana ke
+* ya interview answer format me
+
+samjha du 😄
+-------------------------------------------------
+
+react  m jab bhi component mount hoga to isLoading true hoga?
+
+**Short answer:** ❌ **Nahi, hamesha nahi**
+
+Ab step-by-step **simple words + RTK Query context** me samjho 👇
+
+---
+
+## ❓ Question
+
+> React me jab bhi component mount hota hai to kya `isLoading` true hota hai?
+
+## ✅ Answer
+
+**Sirf tab hota hai jab API pehli baar call ho rahi ho**
+Agar data **cache me already hai**, to component mount hone par **`isLoading = false`** rahega.
+
+---
+
+## 🧠 RTK Query ke saath samjho
+
+### Case 1️⃣ — First time component mount (no cache)
+
+```js
+const { data, isLoading } = useGetUsersQuery();
+```
+
+### 🔹 Kya hoga?
+
+* API call jaayegi
+* Data pehle se nahi hai
+
+```txt
+isLoading = true ✅
+data = undefined
+```
+
+👉 **Yahan isLoading true hoga**
+
+---
+
+### Case 2️⃣ — Component unmount hua, phir dubara mount
+
+(Data cache me already hai)
+
+```txt
+isLoading = false ❌
+data = available ✅
+```
+
+👉 **Component mount hua, par isLoading false raha**
+
+---
+
+## 🔁 Example Scenario (Real Life)
+
+### Step 1
+
+* Page open ki
+* Users API call hui
+* Data aa gaya
+
+### Step 2
+
+* Dusre page gaye
+* Wapas aaye (same component)
+
+🧠 RTK Query bolta hai:
+
+> “Data mere paas already hai, dobara loading kyun dikhau?”
+
+---
+
+## 🔄 Tab kya true hota hai?
+
+👉 `isFetching`
+
+```txt
+isLoading = false
+isFetching = true
+```
+
+Yani:
+
+* UI me data dikh raha hai
+* Background me fresh data aa raha hai
+
+---
+
+## 🧪 Code Example
+
+```js
+const {
+  data,
+  isLoading,
+  isFetching
+} = useGetUsersQuery();
+```
+
+```js
+if (isLoading) {
+  return <FullPageLoader />;
+}
+
+return (
+  <>
+    {isFetching && <p>Refreshing...</p>}
+    {data.map(user => (
+      <p key={user.id}>{user.name}</p>
+    ))}
+  </>
+);
+```
+
+---
+
+## ⚠️ Important Note
+
+Agar aap:
+
+* `refetchOnMountOrArgChange: true`
+* ya cache time expire ho gaya
+
+to phir **mount pe fetch hoga**, lekin:
+
+```txt
+isLoading ❌
+isFetching ✅
+```
+
+---
+
+## 🧾 Final Rule (Yaad rakhne layak)
+
+> ✅ Component mount ≠ isLoading true
+> ✅ **Pehli baar API call** = isLoading true
+> 🔄 Cache se data = isFetching true
+
+---
+
+Agar chaho to mai:
+
+* `cacheTime` & `keepUnusedDataFor`
+* ya `refetchOnMountOrArgChange`
+* ya mutation ke case me compare
+
+bhi simple example ke sath samjha doon 👍
+-----------------------------------------------------------------------------------

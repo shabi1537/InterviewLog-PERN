@@ -1,0 +1,26 @@
+const express = require('express')
+const authRouter = express.Router()
+
+const { signup, login, logout, refresh, verifyEmail, forgotPassword, resetPassword, getMe, changePassword } = require('../controllers/auth.controller')
+const { validate } = require('../middlewares/validate.middleware')
+const { authMiddleware } = require('../middlewares/auth.middleware')
+
+const { signupSchema, loginSchema } = require('../validations/auth.validation')
+const {forgotPasswordSchema, resetPasswordSchema} = require('../validations/passwordReset.validation')
+const { changePasswordSchema } = require('../validations/changePassword.validation')
+
+authRouter.post('/signup', validate(signupSchema), signup)
+authRouter.post('/login', validate(loginSchema), login)
+authRouter.post('/logout', authMiddleware, logout)
+authRouter.post("/forgot-password", validate(forgotPasswordSchema), forgotPassword);
+authRouter.post("/reset-password", validate(resetPasswordSchema), resetPassword);
+authRouter.post('/change-password', authMiddleware, validate(changePasswordSchema), changePassword)
+authRouter.get('/me', authMiddleware, getMe)
+
+
+authRouter.post("/refresh", refresh);
+authRouter.get("/verify-email", verifyEmail);
+// authRouter.post('/resend-email', resendEmail)
+
+
+module.exports = authRouter

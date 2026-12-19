@@ -1,0 +1,103 @@
+import { createBrowserRouter } from "react-router-dom";
+
+// Layouts
+import UserLayout from "./layouts/UserLayout";
+import AdminLayout from "./layouts/AdminLayout";
+import AuthLayout from "./layouts/AuthLayout";
+
+// Auth Pages
+import Login from "./pages/auth/Login";
+import Signup from "./pages/auth/Signup";
+import ForgotPassword from "./pages/auth/ForgotPassword";
+import ResetPassword from "./pages/auth/ResetPassword";
+import EmailSent from "./pages/auth/EmailSent";
+import VerifyEmail from "./pages/auth/VerifyEmail";
+
+// Public page
+import Home from "./pages/dashboard/Home";
+
+// User Pages
+import Profile from "./pages/dashboard/Profile";
+import MyExperiences from "./pages/dashboard/MyExperiences";
+import CollegeExperiences from "./pages/dashboard/CollegeExperiences";
+
+// Friends Pages
+import FriendsList from "./pages/friends/FriendsList";
+import IncomingRequests from "./pages/friends/IncomingRequests";
+import SentRequests from "./pages/friends/SentRequests";
+
+// Admin Pages
+import PendingExperiences from "./pages/admin/PendingExperiences";
+import SingleExperience from "./pages/admin/SingleExperience";
+
+// Not Found
+import NotFound from "./pages/notfound/NotFound";
+
+// Route guards
+import ProtectedRoute from "./components/ProtectedRoute";
+import AdminRoute from "./components/AdminRoute";
+
+// Dummy auth state (replace with context or redux)
+const isAuthenticated = true;
+const isAdmin = true;
+
+export const router = createBrowserRouter([
+  // --------------------
+  // 🌍 PUBLIC ROUTES
+  // --------------------
+  { path: "/", element: <Home /> },
+  {
+    element: <AuthLayout />,
+    children: [
+      { path: "/login", element: <Login /> },
+      { path: "/signup", element: <Signup /> },
+      { path: "/forgot-password", element: <ForgotPassword /> },
+      { path: "/reset-password/:token", element: <ResetPassword /> },
+      { path: "/email-sent", element: <EmailSent /> },
+      { path: "/verify-email", element: <VerifyEmail /> },
+    ],
+  },
+
+  // --------------------
+  // 🔐 PROTECTED USER ROUTES
+  // --------------------
+  {
+    element: <ProtectedRoute isAuthenticated={isAuthenticated} />,
+    children: [
+      {
+        element: <UserLayout />, // All protected user pages share this layout
+        children: [
+          { path: "/profile", element: <Profile /> },
+          { path: "/my-experiences", element: <MyExperiences /> },
+          { path: "/college-experiences", element: <CollegeExperiences /> },
+
+          // Friends
+          { path: "/friends", element: <FriendsList /> },
+          { path: "/friends/incoming", element: <IncomingRequests /> },
+          { path: "/friends/sent", element: <SentRequests /> },
+        ],
+      },
+    ],
+  },
+
+  // --------------------
+  // 🛡️ ADMIN ROUTES
+  // --------------------
+  {
+    element: <AdminRoute isAuthenticated={isAuthenticated} isAdmin={isAdmin} />,
+    children: [
+      {
+        element: <AdminLayout />,
+        children: [
+          { path: "/admin/pending-experiences", element: <PendingExperiences /> },
+          { path: "/admin/pending-experiences/:id", element: <SingleExperience /> },
+        ],
+      },
+    ],
+  },
+
+  // --------------------
+  // ❌ 404
+  // --------------------
+  { path: "*", element: <NotFound /> },
+]);
