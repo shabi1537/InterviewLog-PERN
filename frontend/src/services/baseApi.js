@@ -1,74 +1,65 @@
 import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
 import { Mutex } from "async-mutex";
 
+const mutex = new Mutex();
+let refreshFailed = false;
+let refreshGeneration = 0;
+export const resetRefreshFailure = () => { refreshFailed = false; };
 
-const mutex = new Mutex(); // Mutex-> Ensures only ONE refresh request happens at a time
+const clearSession = (api) => {
+  api.dispatch({ type: 'auth/logout' });
+  api.dispatch(baseApi.util.resetApiState());
+};
 
-/*
-  Base fetch query
- - Sends cookies automatically
- - Uses backend URL
- */
 const rawBaseQuery = fetchBaseQuery({
   baseUrl: "http://localhost:5000/api",
-  credentials: "include", //  send access + refresh cookies
-}); 
-
-
-//  3- Base query with auto refresh logic
+  credentials: "include",
+});
 
 const baseQueryWithReauth = async (args, api, extraOptions) => {
-  // Wait if a refresh is already happening
+  const url = typeof args === 'string' ? args : args.url;
+  const isSessionEndpoint = ['/auth/login', '/auth/logout', '/auth/refresh'].includes(url);
   await mutex.waitForUnlock();
-
-  // Make the original request
+  const generationAtStart = refreshGeneration;
   let result = await rawBaseQuery(args, api, extraOptions);
 
-  // If access token expired
-  if (result?.error?.status === 401 && (result?.error?.data?.errorCode === 'TokenExpiredError' || result?.error?.data?.errorCode === 'NO_ACCESS_TOKEN')) {
-    // If no refresh in progress → start one
-    if (!mutex.isLocked()) {
+  if (!isSessionEndpoint && result?.error?.status === 401 &&
+      ['TOKEN_EXPIRED', 'NO_ACCESS_TOKEN'].includes(result?.error?.data?.errorCode)) {
+    if (refreshGeneration !== generationAtStart) {
+      result = await rawBaseQuery(args, api, extraOptions);
+    } else if (refreshFailed) {
+      clearSession(api);
+    } else if (!mutex.isLocked()) {
       const release = await mutex.acquire();
-
       try {
-        // Call refresh endpoint
         const refreshResult = await rawBaseQuery(
-          { url: "/auth/refresh", method: "POST" },
-          api,
-          extraOptions
+          { url: '/auth/refresh', method: 'POST' }, api, extraOptions,
         );
-
-        // If refresh succeeded → retry original request
-        if (refreshResult?.data) {
+        if (!refreshResult.error) {
+          refreshGeneration++;
           result = await rawBaseQuery(args, api, extraOptions);
         } else {
-          // Refresh failed → logout
-          api.dispatch({ type: "auth/logout" });
+          refreshFailed = true;
+          clearSession(api);
         }
       } finally {
-        // Release mutex so queued requests continue
         release();
       }
     } else {
-      // If refresh already in progress → wait and retry
       await mutex.waitForUnlock();
-      result = await rawBaseQuery(args, api, extraOptions);
+      if (!refreshFailed) result = await rawBaseQuery(args, api, extraOptions);
     }
   }
-
+  if (!isSessionEndpoint && result?.error?.status === 401 &&
+      result?.error?.data?.errorCode === 'INVALID_TOKEN') clearSession(api);
   return result;
 };
 
-/* 4- Create RTK Query API */
 export const baseApi = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
   tagTypes: ["User", "Posts", "CollegeExperiences", "MyExperiences",
-     "MyFriends", "Friend", 
-    "SentRequests", "PendingRequests", "BlockList",
-    "MySingleExperience", "CollegePeoples", "CollegeUser"
-  ],
-  endpoints: () => ({}), // endpoints injected later
+    "MyFriends", "Friend", "SentRequests", "PendingRequests", "BlockList",
+    "MySingleExperience", "CollegePeoples", "CollegeUser"],
+  endpoints: () => ({}),
 });
-
-

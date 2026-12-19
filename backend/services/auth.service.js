@@ -248,7 +248,7 @@ exports.loginService = async (credentials) => {
 
     const user = await User.findOne({
         where: { email },
-        attributes: ['id', 'role', 'email', 'password']
+        attributes: ['id', 'role', 'email', 'password', 'is_active']
     });
 
     if (!user) {
@@ -264,6 +264,13 @@ exports.loginService = async (credentials) => {
         const err = new Error("Invalid credentials");
         err.errorCode = 'INVALID_CREDENTIALS'
         err.statusCode = 401;
+        throw err;
+    }
+
+    if (!user.is_active) {
+        const err = new Error('Account is deactivated');
+        err.errorCode = 'ACCOUNT_DEACTIVATED';
+        err.statusCode = 403;
         throw err;
     }
 
@@ -290,9 +297,20 @@ exports.refreshService = async (refreshToken) => {
         throw err;
     }
 
-    // 2. Find user with this refresh token
+    // Verify signature and expiry before looking up a stored session.
+    let decoded;
+    try {
+        decoded = verifyRefreshToken(refreshToken);
+    } catch {
+        const err = new Error('Invalid refresh token');
+        err.errorCode = 'INVALID_REFRESH_TOKEN';
+        err.statusCode = 401;
+        throw err;
+    }
+
+    // 2. Find the active user with this refresh token
     const user = await User.findOne({
-        where: { refresh_token: refreshToken }
+        where: { id: decoded.id, refresh_token: refreshToken, is_active: true }
     });
 
     if (!user) {
@@ -302,16 +320,21 @@ exports.refreshService = async (refreshToken) => {
         throw err;
     }
 
-    // 3. Verify refresh token
-    const decoded = verifyRefreshToken(refreshToken)
-
     // 4. Generate new access token
     const newAccessToken = generateAccessToken({ id: user.id, email: user.email })
     const newRefreshToken = generateRefreshToken({ id: user.id, email: user.email });
 
     // rotate refresh token
-    user.refresh_token = newRefreshToken;
-    await user.save();
+    const [updated] = await User.update(
+        { refresh_token: newRefreshToken },
+        { where: { id: user.id, refresh_token: refreshToken, is_active: true } }
+    );
+    if (updated !== 1) {
+        const err = new Error('Invalid refresh token');
+        err.errorCode = 'INVALID_REFRESH_TOKEN';
+        err.statusCode = 401;
+        throw err;
+    }
 
     return { newAccessToken, newRefreshToken };
 

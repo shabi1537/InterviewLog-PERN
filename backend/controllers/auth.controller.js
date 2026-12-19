@@ -12,6 +12,7 @@ const { signupService,
     changePasswordService } = require('../services/auth.service')
 
 const { successResponse, errorResponse } = require('../utils/response.utils.js')
+const { setAuthCookies, clearAuthCookies } = require('../utils/authCookies')
 
 
 
@@ -66,19 +67,7 @@ exports.login = async (req, res, next) => {
 
         const { user, accessToken, refreshToken } = await loginService({ email, password })
 
-        res.cookie("access_token", accessToken, {
-            httpOnly: true,
-            secure: false,
-            sameSite: "strict",
-            maxAge: 15 * 60 * 1000
-        });
-
-        res.cookie("refresh_token", refreshToken, {
-            httpOnly: true,
-            secure: false,
-            sameSite: "strict",
-            maxAge: 15 * 24 * 60 * 60 * 1000
-        });
+        setAuthCookies(res, accessToken, refreshToken);
 
         return successResponse(res, 200, 'Login Successful', {
             id: user.id,
@@ -95,20 +84,19 @@ exports.login = async (req, res, next) => {
 
 
 exports.logout = async (req, res, next) => {
-
-    const refreshToken = req.cookies?.refresh_token;
-
-    if (refreshToken) {
-        await User.update(
-            { refresh_token: null },
-            { where: { refresh_token: refreshToken } }
-        );
+    try {
+        const refreshToken = req.cookies?.refresh_token;
+        if (refreshToken) {
+            await User.update(
+                { refresh_token: null },
+                { where: { refresh_token: refreshToken } }
+            );
+        }
+        clearAuthCookies(res);
+        return successResponse(res, 200, "Logged out successfully");
+    } catch (error) {
+        next(error);
     }
-
-    res.clearCookie("access_token");
-    res.clearCookie("refresh_token");
-
-    return successResponse(res, 200, "Logged out successfully");
 };
 
 
@@ -121,26 +109,15 @@ exports.refresh = async (req, res, next) => {
 
         const { newAccessToken, newRefreshToken } = await refreshService(refreshToken);
 
-        // send new access token cookie
-        res.cookie('access_token', newAccessToken, {
-            httpOnly: true,
-            secure: false,
-            sameSite: 'strict',
-            maxAge: 15 * 60 * 1000,
-        })
-
-        // send new refresh token cookie
-        res.cookie("refresh_token", newRefreshToken, {
-            httpOnly: true,
-            secure: false,
-            sameSite: "strict",
-            maxAge: 15 * 24 * 60 * 60 * 1000
-        });
+        setAuthCookies(res, newAccessToken, newRefreshToken);
 
 
         return successResponse(res, 200, 'Access token refreshed"')
 
     } catch (error) {
+        if (error.statusCode === 400 || error.statusCode === 401 || error.name === 'TokenExpiredError' || error.name === 'JsonWebTokenError') {
+            clearAuthCookies(res);
+        }
         next(error)
     }
 }

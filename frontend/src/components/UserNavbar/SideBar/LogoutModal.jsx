@@ -8,10 +8,12 @@ export const LogoutModal = ({ onCancel, onConfirm }) => {
     const navigate = useNavigate()
 
     const handleLogout = async () => {
-        console.log('logout clicked')
-        logout()
-
-        navigate('/')
+        try {
+            await logout().unwrap();
+            navigate('/', { replace: true });
+        } catch {
+            // Keep the session visible so the user can retry a failed server logout.
+        }
     };
   return (
     <>

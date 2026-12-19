@@ -1,5 +1,4 @@
-import { useDispatch } from "react-redux";
-import { baseApi } from "./baseApi";
+import { baseApi, resetRefreshFailure } from "./baseApi";
 import { setUser, logout } from "../features/auth/authSlice";
 
 export const authApi = baseApi.injectEndpoints({
@@ -28,6 +27,7 @@ export const authApi = baseApi.injectEndpoints({
 
         try {
           const { data: response } = await queryFulfilled
+          resetRefreshFailure()
           dispatch(setUser(response.data))
         } catch {
           // RTK Query exposes the request error to the caller.
@@ -41,15 +41,6 @@ export const authApi = baseApi.injectEndpoints({
         url: '/auth/me',
         method: 'GET'
       }),
-      async onQueryStarted(arg, { dispatch, queryFulfilled }) {
-
-        try {
-          const { data: response } = await queryFulfilled
-          dispatch(setUser(response.data))
-        } catch {
-          // RTK Query exposes the request error to the caller.
-        }
-      },
     }),
 
     // LOGOUT
@@ -64,6 +55,7 @@ export const authApi = baseApi.injectEndpoints({
         try {
           await queryFulfilled
           dispatch(logout())
+          dispatch(baseApi.util.resetApiState())
         } catch {
           // RTK Query exposes the request error to the caller.
         }

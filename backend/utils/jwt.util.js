@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken')
+const crypto = require('node:crypto')
 const {env} = require('../config/env.js')
 
 exports.generateAccessToken = (payload) => {
@@ -8,7 +9,7 @@ exports.generateAccessToken = (payload) => {
 
 exports.generateRefreshToken = (payload) => {
 
-    return jwt.sign(payload, env.REFRESH_SECRET, {expiresIn: '15d'})
+    return jwt.sign(payload, env.REFRESH_SECRET, {expiresIn: '15d', jwtid: crypto.randomUUID()})
 }
 
 exports.verifyAccessToken = (token) => {

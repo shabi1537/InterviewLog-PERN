@@ -11,7 +11,7 @@ const { changePasswordSchema } = require('../validations/changePassword.validati
 
 authRouter.post('/signup', validate(signupSchema), signup)
 authRouter.post('/login', validate(loginSchema), login)
-authRouter.post('/logout', authMiddleware, logout)
+authRouter.post('/logout', logout)
 authRouter.post("/forgot-password", validate(forgotPasswordSchema), forgotPassword);
 authRouter.post("/reset-password", validate(resetPasswordSchema), resetPassword);
 authRouter.post('/change-password', authMiddleware, validate(changePasswordSchema), changePassword)
