@@ -4,6 +4,7 @@ const interviewExperiencesRouter = express.Router()
 //middlewares
 const { validate } = require('../middlewares/validate.middleware')
 const { authMiddleware } = require('../middlewares/auth.middleware')
+const { validateInterviewId } = require('../middlewares/interviewId.middleware')
 
 //controllers
 const { createInterviewExperience,
@@ -21,6 +22,7 @@ const { createExperienceSchema, updateExperienceSchema } = require('../validatio
 //routes
 
 interviewExperiencesRouter.use(authMiddleware)
+interviewExperiencesRouter.param('id', validateInterviewId)
 
 interviewExperiencesRouter.get('/', getMyInterviewExperiences)
 interviewExperiencesRouter.get('/college', getMyCollegeInterviewExperiences)

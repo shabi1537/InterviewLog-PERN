@@ -3,6 +3,7 @@ const adminRouter = express.Router()
 
 const { authMiddleware } = require('../middlewares/auth.middleware')
 const { adminMiddleware } = require('../middlewares/admin.middleware')
+const { validateInterviewId } = require('../middlewares/interviewId.middleware')
 const { getPendingExperiences,
     getApprovedExperiences,
     getRejectedExperiences,
@@ -13,6 +14,7 @@ const { getPendingExperiences,
 
 // All routes here are protected by auth + admin middleware
 adminRouter.use(authMiddleware, adminMiddleware)
+adminRouter.param('id', validateInterviewId)
 
 // GET pending interview experiences
 adminRouter.get('/interviews/pending', getPendingExperiences)

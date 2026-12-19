@@ -205,9 +205,13 @@ exports.getSinglePendingExperienceService = async (id) => {
 
 
 exports.approveExperienceService = async (id) => {
+    const [updated, experiences] = await Interview.update(
+        { status: 'APPROVED' },
+        { where: { id, status: 'PENDING' }, returning: true }
+    );
+    if (updated) return experiences[0];
 
     const experience = await Interview.findByPk(id);
-
     if (!experience) {
         const err = new Error('Interview experience not found');
         err.statusCode = 404;
@@ -215,25 +219,22 @@ exports.approveExperienceService = async (id) => {
         throw err;
     }
 
-    if (experience.status !== 'PENDING') {
-        const err = new Error('Interview experience already reviewed');
-        err.statusCode = 400;
-        err.errorCode = 'EXPERIENCE_REVIEWED'
-        throw err;
-    }
-
-    experience.status = 'APPROVED';
-    await experience.save();
-
-    return experience;
+    const err = new Error('Interview experience already reviewed');
+    err.statusCode = 400;
+    err.errorCode = 'EXPERIENCE_REVIEWED';
+    throw err;
 };
 
 
 
 exports.rejectExperienceService = async (id, reason) => {
+    const [updated, experiences] = await Interview.update(
+        { status: 'REJECTED', rejection_reason: reason },
+        { where: { id, status: 'PENDING' }, returning: true }
+    );
+    if (updated) return experiences[0];
 
     const experience = await Interview.findByPk(id);
-
     if (!experience) {
         const error = new Error('Interview experience not found');
         error.statusCode = 404;
@@ -241,19 +242,10 @@ exports.rejectExperienceService = async (id, reason) => {
         throw error;
     }
 
-    if (experience.status !== 'PENDING') {
-        const error = new Error('Interview experience already reviewed');
-        error.errorCode = 'EXPERIENCE_REVIEWED'
-        error.statusCode = 400;
-        throw error;
-    }
-
-    experience.status = 'REJECTED';
-    experience.rejection_reason = reason;
-
-    await experience.save();
-
-    return experience;
+    const error = new Error('Interview experience already reviewed');
+    error.errorCode = 'EXPERIENCE_REVIEWED';
+    error.statusCode = 400;
+    throw error;
 };
 
 

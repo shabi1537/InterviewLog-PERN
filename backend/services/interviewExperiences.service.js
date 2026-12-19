@@ -97,20 +97,28 @@ exports.deleteInterviewExperienceService = async (id, userId) => {
 
 
 exports.updateInterviewExperienceService = async (id, userId, updateData) => {
+    const editableFields = ['title', 'company_name', 'role', 'difficulty', 'job_type', 'interview_date', 'description'];
+    const changes = Object.fromEntries(editableFields
+        .filter((field) => updateData[field] !== undefined)
+        .map((field) => [field, updateData[field]]));
+    if (Object.keys(changes).length === 0) {
+        const error = new Error('No editable interview fields provided');
+        error.statusCode = 400;
+        throw error;
+    }
 
-    // 1- Find experience + ownership check
-    const experience = await Interview.findOne({ where: { id, user_id: userId } });
-
-    if (!experience) {
+    // Apply ownership and the re-review transition in one database write.
+    const [updated, experiences] = await Interview.update({
+        ...changes,
+        status: 'PENDING',
+        rejection_reason: null,
+    }, { where: { id, user_id: userId }, returning: true });
+    if (!updated) {
         const error = new Error("Interview experience not found or access denied");
         error.statusCode = 404;
         throw error;
     }
-
-    // 2- Update only provided fields
-    await experience.update(updateData);
-
-    return experience;
+    return experiences[0];
 };
 
 
@@ -120,7 +128,7 @@ exports.getMyCollegeInterviewExperiencesService = async (limit, cursor, collegeI
 
     const safeLimit = Math.min(Math.max(limit || 10, 1), 50)
     const whereClause = {
-        status: 'PENDING',
+        status: 'APPROVED',
         college_id: collegeId,
     }
 
