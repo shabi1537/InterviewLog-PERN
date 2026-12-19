@@ -12,7 +12,7 @@ exports.requestPasswordReset = async (req, res, next) => {
 
     await requestPasswordResetService(email);
 
-    return successResponse(res, 200, "Password reset email sent");
+    return successResponse(res, 200, "If an account exists, a reset link has been sent.");
   } catch (error) {
     next(error);
   }

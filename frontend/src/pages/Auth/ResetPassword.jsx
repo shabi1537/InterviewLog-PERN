@@ -1,12 +1,16 @@
 import { useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import axios from "axios";
+import { useSearchParams, useNavigate } from "react-router-dom";
+import { useResetPasswordMutation, useVerifyResetTokenQuery } from "../../services/authApi";
 import { Logo } from "../../components/Navbar/Logo";
 import { Buttons } from "../../components/Navbar/Buttons";
 
 export const ResetPassword = () => {
-  const { token } = useParams();
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get('token');
   const navigate = useNavigate();
+  const { isSuccess: tokenValid, isError: tokenInvalid, isLoading: checkingToken } =
+    useVerifyResetTokenQuery(token, { skip: !token });
+  const [resetPassword, { isLoading }] = useResetPasswordMutation();
 
   const [form, setForm] = useState({
     newPassword: "",
@@ -26,6 +30,7 @@ export const ResetPassword = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!tokenValid || isLoading) return;
 
     if (form.newPassword !== form.confirmPassword) {
       return setStatus({
@@ -38,9 +43,7 @@ export const ResetPassword = () => {
     try {
       setStatus({ loading: true, message: "", error: false });
 
-      await axios.post(`/api/password-reset/reset/${token}`, {
-        newPassword: form.newPassword,
-      });
+      await resetPassword({ token, ...form }).unwrap();
 
       setStatus({
         loading: false,
@@ -48,12 +51,12 @@ export const ResetPassword = () => {
         error: false,
       });
 
-      setTimeout(() => navigate("/login"), 3000);
+      navigate("/login", { replace: true });
     } catch (err) {
       setStatus({
         loading: false,
         message:
-          err.response?.data?.message ||
+          err?.data?.message ||
           "Something went wrong. Please try again.",
         error: true,
       });
@@ -88,6 +91,9 @@ export const ResetPassword = () => {
 
 
           {/* Form */}
+          {!token && <p role="alert" className="text-sm text-red-600 text-center">Reset link is missing.</p>}
+          {checkingToken && <p role="status" className="text-sm text-center">Checking reset link...</p>}
+          {tokenInvalid && <p role="alert" className="text-sm text-red-600 text-center">Reset link is invalid or expired.</p>}
           <form onSubmit={handleSubmit} className="space-y-5">
             <div>
               <label className="block text-sm font-medium mb-1">
@@ -99,6 +105,7 @@ export const ResetPassword = () => {
                 value={form.newPassword}
                 onChange={handleChange}
                 required
+                minLength={6}
                 placeholder="Enter new password"
                 className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
@@ -133,10 +140,10 @@ export const ResetPassword = () => {
             {/* Button */}
             <button
               type="submit"
-              disabled={status.loading}
+              disabled={!tokenValid || isLoading}
               className="w-full bg-blue-500 text-white py-2 rounded-xl hover:bg-blue-600 transition font-medium shadow-md disabled:opacity-50"
             >
-              {status.loading ? "Resetting..." : "Reset Password"}
+              {isLoading ? "Resetting..." : "Reset Password"}
             </button>
           </form>
         </div>

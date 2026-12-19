@@ -2,19 +2,28 @@ import React, { useState } from "react";
 import { Logo } from "../../components/Navbar/Logo";
 import { Buttons } from "../../components/Navbar/Buttons";
 import { NavLink } from "react-router-dom";
+import { useForgotPasswordMutation } from "../../services/authApi";
 
 export const ForgotPassword = () => {
 
   const [form, setForm] = useState({ email: "",});
+  const [requestReset, { isLoading }] = useForgotPasswordMutation();
+  const [feedback, setFeedback] = useState({ message: '', error: false });
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm({ ...form, [name]: value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // TODO: Call your login API here
+    if (isLoading) return;
+    try {
+      await requestReset({ email: form.email.trim().toLowerCase() }).unwrap();
+      setFeedback({ message: 'If an account exists, a reset link has been sent.', error: false });
+    } catch {
+      setFeedback({ message: 'Request could not be completed. Please try again later.', error: true });
+    }
   };
 
   return (
@@ -53,14 +62,21 @@ export const ForgotPassword = () => {
               />
             </div>
 
+            {feedback.message && (
+              <p role="status" className={feedback.error ? 'text-red-600' : 'text-green-600'}>
+                {feedback.message}
+              </p>
+            )}
+
             
 
             {/* Submit Button */}
             <button
               type="submit"
+              disabled={isLoading}
               className="bg-blue-500 text-white py-2 mt-2 rounded-xl hover:bg-blue-600 transition font-medium shadow-md"
             >
-              Reset Password
+              {isLoading ? 'Sending...' : 'Reset Password'}
             </button>
           </form>
 

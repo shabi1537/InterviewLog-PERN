@@ -1,4 +1,6 @@
 const crypto = require('crypto')
+const { Op } = require('sequelize')
+const { env } = require('../config/env')
 
 const db = require('../models');
 const { User, College, EmailVerification, PasswordReset } = db;
@@ -344,126 +346,89 @@ exports.refreshService = async (refreshToken) => {
 
 
 exports.forgotPasswordService = async (email) => {
-
-    email = email.toLowerCase();
-
-
-    const transaction = await db.sequelize.transaction()
-
+    const normalizedEmail = email.trim().toLowerCase();
+    const startedAt = Date.now();
+    const token = crypto.randomBytes(32).toString('hex');
+    const digest = crypto.createHash('sha256').update(token).digest('hex');
+    let recipientFound = false;
     try {
-        // 1- Always respond success (prevent email enumeration)
-        const user = await User.findOne({ where: { email }, transaction });
-
-        if (!user) {
-            const err = new Error("User does not exist");
-            err.errorCode = 'USER_NOTFOUND'
-            err.statusCode = 404;
-            throw err;
-        }
-
-
-        // 2- Remove old reset tokens
-        await PasswordReset.destroy({ where: { email }, transaction });
-
-        // 3- Generate token
-        const token = crypto.randomBytes(32).toString("hex");
-
-        // 4- Expiry (15 min)
-        const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-
-        // 5- Save reset request
-        await PasswordReset.create({
-            email,
-            token,
-            expires_at: expiresAt,
-        }, { transaction });
-
-        await transaction.commit()
-
-        // 6- Send email
-        const resetLink = `${process.env.FRONTEND_URL}/reset-password?token=${token}`;
-
-        await sendEmail({
-            to: email,
-            subject: "Reset your password",
-            html: resetPasswordEmailTemplate(resetLink),
+        await db.sequelize.transaction(async (transaction) => {
+            const user = await User.findOne({
+                where: { email: normalizedEmail }, transaction, lock: transaction.LOCK.UPDATE,
+            });
+            if (!user) return;
+            recipientFound = true;
+            await PasswordReset.destroy({ where: { email: normalizedEmail }, transaction });
+            await PasswordReset.create({
+                email: normalizedEmail, token: digest,
+                expires_at: new Date(Date.now() + 15 * 60 * 1000),
+            }, { transaction });
         });
 
-
+        if (recipientFound) {
+            const resetLink = new URL('/reset-password', env.FRONTEND_URL);
+            resetLink.searchParams.set('token', token);
+            try {
+                await sendEmail({
+                    to: normalizedEmail,
+                    subject: 'Reset your password',
+                    html: resetPasswordEmailTemplate(resetLink.toString()),
+                });
+            } catch {
+                // Delivery errors must not reveal whether an account exists.
+            }
+        }
         return true;
-
-    } catch (error) {
-        await transaction.rollback()
-        throw error
+    } finally {
+        const remaining = 350 - (Date.now() - startedAt);
+        if (remaining > 0) await new Promise((resolve) => setTimeout(resolve, remaining));
     }
-
-
-
-
 };
 
+function invalidResetToken() {
+    const error = new Error('Invalid or expired reset link');
+    error.errorCode = 'INVALID_RESET_TOKEN';
+    error.statusCode = 400;
+    return error;
+}
 
+function resetTokenDigest(token) {
+    if (typeof token !== 'string' || !/^[a-f0-9]{64}$/i.test(token)) throw invalidResetToken();
+    return crypto.createHash('sha256').update(token).digest('hex');
+}
 
-
-
+exports.verifyPasswordResetTokenService = async (token) => {
+    const digest = resetTokenDigest(token);
+    const reset = await PasswordReset.findOne({ where: { token: digest } });
+    if (!reset || reset.expires_at <= new Date()) throw invalidResetToken();
+    const user = await User.findOne({ where: { email: reset.email }, attributes: ['id'] });
+    if (!user) throw invalidResetToken();
+    return true;
+};
 
 exports.resetPasswordService = async (token, newPassword) => {
+    const digest = resetTokenDigest(token);
+    return db.sequelize.transaction(async (transaction) => {
+        const reset = await PasswordReset.findOne({ where: { token: digest }, transaction });
+        if (!reset || reset.expires_at <= new Date()) throw invalidResetToken();
 
-    if (!token) {
-        const err = new Error("Reset token missing");
-        err.errorCode = 'RESET_TOKEN_MISSING'
-        err.statusCode = 400;
-        throw err;
-    }
+        const user = await User.findOne({
+            where: { email: reset.email }, transaction, lock: transaction.LOCK.UPDATE,
+        });
+        if (!user) throw invalidResetToken();
 
-    const transaction = await db.sequelize.transaction();
+        const claimed = await PasswordReset.destroy({
+            where: { id: reset.id, token: digest, expires_at: { [Op.gt]: new Date() } },
+            transaction,
+        });
+        if (claimed !== 1) throw invalidResetToken();
 
-    try {
-        // 1- Find reset request
-        const reset = await PasswordReset.findOne({ where: { token }, transaction });
-
-        if (!reset) {
-            const err = new Error("Invalid or expired reset link");
-            err.errorCode = 'INVALID_RESET_TOKEN'
-            err.statusCode = 400;
-            throw err;
-        }
-
-        // 2- Check expiry
-        if (reset.expires_at < new Date()) {
-            await reset.destroy({ transaction });
-            const err = new Error("Reset link expired");
-            err.errorCode = 'RESET_LINK_EXPIRED'
-            err.statusCode = 400;
-            throw err;
-        }
-
-        // 3- Find user
-        const user = await User.findOne({ where: { email: reset.email }, transaction });
-
-        if (!user) {
-            await reset.destroy({ transaction });
-            const err = new Error("User not found");
-            err.errorCode = 'USER_NOTFOUND'
-            err.statusCode = 404;
-            throw err;
-        }
-
-        // 4- Update password
         user.password = await hashPassword(newPassword);
-        user.refresh_token = null; // invalidate sessions
+        user.refresh_token = null;
         await user.save({ transaction });
-
-        // 5- Delete token (single-use)
-        await reset.destroy({ transaction });
-
-        await transaction.commit();
+        await PasswordReset.destroy({ where: { email: reset.email }, transaction });
         return true;
-
-    } catch (error) {
-        await transaction.rollback();
-        throw error;
-    }
+    });
 };
 
 

@@ -130,7 +130,7 @@ exports.forgotPassword = async (req, res, next) => {
 
         await forgotPasswordService(email);
 
-        return successResponse(res, 200, "A reset link has been sent.");
+        return successResponse(res, 200, "If an account exists, a reset link has been sent.");
     } catch (error) {
         next(error);
     }

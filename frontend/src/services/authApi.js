@@ -73,10 +73,18 @@ export const authApi = baseApi.injectEndpoints({
 
     // RESET PASSWORD
     resetPassword: builder.mutation({
-      query: (data) => ({
+      query: ({ token, newPassword, confirmPassword }) => ({
         url: "/auth/reset-password",
         method: "POST",
-        body: data,
+        params: { token },
+        body: { newPassword, confirmPassword },
+      }),
+    }),
+
+    verifyResetToken: builder.query({
+      query: (token) => ({
+        url: `/password-reset/verify/${encodeURIComponent(token)}`,
+        method: 'GET',
       }),
     }),
 
@@ -99,6 +107,7 @@ export const {
   useLogoutMutation,
   useForgotPasswordMutation,
   useResetPasswordMutation,
+  useVerifyResetTokenQuery,
   useVerifyEmailQuery,
 } = authApi;
 

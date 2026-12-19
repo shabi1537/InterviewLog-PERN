@@ -18,7 +18,8 @@ const rawBaseQuery = fetchBaseQuery({
 
 const baseQueryWithReauth = async (args, api, extraOptions) => {
   const url = typeof args === 'string' ? args : args.url;
-  const isSessionEndpoint = ['/auth/login', '/auth/logout', '/auth/refresh'].includes(url);
+  const isSessionEndpoint = ['/auth/login', '/auth/logout', '/auth/refresh',
+    '/auth/forgot-password', '/auth/reset-password'].includes(url) || url.startsWith('/password-reset/');
   await mutex.waitForUnlock();
   const generationAtStart = refreshGeneration;
   let result = await rawBaseQuery(args, api, extraOptions);
