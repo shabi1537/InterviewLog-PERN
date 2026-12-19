@@ -59,12 +59,11 @@ export const EditProfile = () => {
 
         }
 
-        console.log(payload)
         try {
             await updateUser(payload).unwrap();
             navigate('/profile');
         } catch (err) {
-            console.log(err);
+            console.warn('Profile update failed', err?.status);
         }
     };
 

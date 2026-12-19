@@ -23,12 +23,10 @@ const baseQueryWithReauth = async (args, api, extraOptions) => {
 
   // Make the original request
   let result = await rawBaseQuery(args, api, extraOptions);
-  console.log('In baseQueryWithReauth : ', result)
 
   // If access token expired
   if (result?.error?.status === 401 && (result?.error?.data?.errorCode === 'TokenExpiredError' || result?.error?.data?.errorCode === 'NO_ACCESS_TOKEN')) {
     // If no refresh in progress → start one
-    console.log('Inside refresh token block')
     if (!mutex.isLocked()) {
       const release = await mutex.acquire();
 

@@ -17,8 +17,8 @@ export const userApi = baseApi.injectEndpoints({
                 try {
                     const {data: response} = await queryFulfilled
                     dispatch(setUser(response.data))
-                } catch (error) {
-                    console.log('User not logged in : ', error)
+                } catch {
+                    // RTK Query exposes the request error to the caller.
                 }
             },
             providesTags: ['User']

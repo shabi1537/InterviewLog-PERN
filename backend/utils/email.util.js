@@ -16,7 +16,7 @@ const transporter = nodemailer.createTransport({
 // Verify transporter configuration (runs once on app start)
 transporter.verify((error, success) => {
   if (error) {
-    logger.error("Email transporter verification failed", error);
+    logger.error("Email transporter verification failed");
   } else {
     logger.info("Email transporter is ready");
   }
@@ -39,10 +39,10 @@ exports.sendEmail = async ({ to, subject, html }) => {
       html,
     });
 
-    logger.info(`Email sent to ${to} | Message ID: ${info.messageId}`);
+    logger.info("Email sent");
     return info;
   } catch (error) {
-    logger.error("Failed to send email", error);
+    logger.error("Failed to send email");
     throw new Error("Email delivery failed");
   }
 };

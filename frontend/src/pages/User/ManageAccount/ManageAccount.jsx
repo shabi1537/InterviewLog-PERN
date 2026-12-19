@@ -17,19 +17,17 @@ export const ManageAccount = () => {
         setIsSentRequestsModalOpen(prev => !prev)
         try {
             await getSentFriendRequests()
-            console.log('Sent Request List Fetched...', sentRequestData)
         } catch (error) {
-            console.log('Error while fetching Sent Requests...', error)
+            console.warn('Could not fetch sent requests', error?.status)
         }
     }
 
     const getBlockedUsersFxn = async () => {
         setIsBlockModalOpen(prev => !prev)
         try {
-            const result = await getBlockedUser()
-            console.log('Blocked List Fetched...', result?.data?.data)
+            await getBlockedUser()
         } catch (error) {
-            console.log('Error while fetching Blocked List...', error)
+            console.warn('Could not fetch blocked users', error?.status)
         }
     }
 

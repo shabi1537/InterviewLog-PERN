@@ -35,9 +35,9 @@ export const Login = () => {
       // 4. Handle backend errors
       if (err?.data?.message) {
         // alert(err.data.message);
-        console.log('login failed in login page 1', err)
+        console.warn('Login failed', err?.status)
       } else {
-        console.log('login failed in login page 2', err)
+        console.warn('Login failed', err?.status)
       }
     }
   };

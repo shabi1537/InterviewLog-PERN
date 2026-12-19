@@ -28,10 +28,9 @@ export const authApi = baseApi.injectEndpoints({
 
         try {
           const { data: response } = await queryFulfilled
-          console.log('data in Login onQueryStarted : ', response.data)
           dispatch(setUser(response.data))
-        } catch (error) {
-          console.log('Login Failed in onQueryStarted : ', error)
+        } catch {
+          // RTK Query exposes the request error to the caller.
         }
       },
     }),
@@ -47,8 +46,8 @@ export const authApi = baseApi.injectEndpoints({
         try {
           const { data: response } = await queryFulfilled
           dispatch(setUser(response.data))
-        } catch (error) {
-          console.log('User not logged in : ', error)
+        } catch {
+          // RTK Query exposes the request error to the caller.
         }
       },
     }),
@@ -65,8 +64,8 @@ export const authApi = baseApi.injectEndpoints({
         try {
           await queryFulfilled
           dispatch(logout())
-        } catch (error) {
-          console.log('Logout failed ', error)
+        } catch {
+          // RTK Query exposes the request error to the caller.
         }
       },
     }),

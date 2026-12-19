@@ -23,14 +23,13 @@ export const ChangePassword = () => {
         }
 
         try {
-            console.log("Sending change password payload : ", payload);
             await changePassword(payload).unwrap()
         } catch (err) {
             if (err?.data?.message) {
                 alert(err.data.message);
-                console.log('signup failed', err)
+                console.warn('Password change failed', err?.status)
             } else {
-                console.log('signup failed', err)
+                console.warn('Password change failed', err?.status)
             }
         }
     }

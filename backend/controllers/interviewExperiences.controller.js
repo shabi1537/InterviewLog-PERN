@@ -45,7 +45,6 @@ exports.getSingleInterviewExperience = async (req, res, next) => {
 
 exports.createInterviewExperience = async (req, res, next) => {
 
-    console.log('\n body : ', req.body)
 
     try {
 
@@ -81,7 +80,6 @@ exports.deleteInterviewExperience = async (req, res, next) => {
 
 exports.updateInterviewExperience = async (req, res, next) => {
 
-    console.log('in update expppppppp', req.body)
 
     try {
         

@@ -14,7 +14,6 @@ export const ForgotPassword = () => {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    console.log("email submitted:", form);
     // TODO: Call your login API here
   };
 

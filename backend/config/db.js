@@ -11,7 +11,7 @@ const sequelize = new Sequelize(
         host: env.DB_HOST,
         port: env.DB_PORT,
         dialect: "postgres",
-        logging: (msg) => logger.debug(msg),
+        logging: false,
         pool: {
             max: 10,
             min: 0,
@@ -28,7 +28,7 @@ const connectDB = async () => {
         logger.info("Database connected successfully using Sequelize!");
     } 
     catch (error) {
-        logger.error("Unable to connect to database:", error);
+        logger.error("Unable to connect to database");
         process.exit(1);
     }
 };

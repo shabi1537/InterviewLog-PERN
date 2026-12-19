@@ -493,8 +493,6 @@ exports.changePasswordService = async (userId, oldPassword, newPassword) => {
 
 exports.getMeService = async (id) => {
 
-    console.log('in auth getMe service')
-
     const user = await User.findByPk(id, {
         attributes: [
             "id",

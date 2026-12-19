@@ -56,7 +56,13 @@ exports.updateUserProfileService = async (userId, fieldsToUpdate) => {
 
     await user.update(filteredData)
 
-    return user
+    const profile = user.get({ plain: true })
+    const safeFields = [
+        'id', 'full_name', 'email', 'start_date', 'end_date',
+        'branch', 'stream', 'role', 'college_id', 'is_active',
+        'avatar_type', 'avatar_key',
+    ]
+    return Object.fromEntries(safeFields.map(field => [field, profile[field]]))
 
 }
 

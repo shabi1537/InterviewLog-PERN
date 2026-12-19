@@ -14,10 +14,10 @@ export const DeleteAccount = () => {
             
         } catch (err) {
             if(err?.data?.message){
-                console.log(err.data.message)
+                console.warn('Account deletion failed', err?.status)
             }
             else{
-                console.log(err)
+                console.warn('Account deletion failed', err?.status)
             }
         }
     }

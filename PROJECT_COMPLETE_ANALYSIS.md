@@ -15401,7 +15401,7 @@ export const SignUp = () => {
 
 
 //email-> dk..
-//pass-> asdf1234
+//pass-> [REDACTED]
 ```
 
 ## File: frontend\src\pages\Company.jsx

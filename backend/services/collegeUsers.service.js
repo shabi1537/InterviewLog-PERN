@@ -62,8 +62,6 @@ exports.getMyCollegeUsersService = async (currentUserId, collegeId) => {
 // Get single user from same college (not me)
 
 exports.getSingleMyCollegeUserService = async (targetUserId, collegeId, currentUserId) => {
-  console.log('ids', targetUserId, currentUserId)
-
   if (targetUserId === currentUserId) {
     const err = new Error("You cannot fetch your own profile here")
     err.statusCode = 400
@@ -75,9 +73,7 @@ exports.getSingleMyCollegeUserService = async (targetUserId, collegeId, currentU
       id: targetUserId,
       college_id: collegeId,
     },
-    attributes: {
-      exclude: ['password'],
-    },
+    attributes: ['id', 'full_name', 'branch', 'stream', 'start_date', 'end_date', 'avatar_key'],
   })
 
   if (!user) {
@@ -99,7 +95,6 @@ exports.getSingleMyCollegeUserService = async (targetUserId, collegeId, currentU
 
   if (!friendship) {
     
-  console.log('userrrr  :  ',user)
     return { user, connectionStatus: 'NONE' }
   }
 

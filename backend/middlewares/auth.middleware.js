@@ -66,7 +66,7 @@ exports.authMiddleware = async (req, res, next) => {
         }
 
         //  DB / SERVER ERROR 
-        console.error("Auth Middleware Error:", error);
+        console.error("Auth middleware failed");
 
         return res.status(500).json({
             success: false,

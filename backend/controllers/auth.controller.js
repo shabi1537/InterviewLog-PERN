@@ -61,9 +61,6 @@ exports.verifyEmail = async (req, res, next) => {
 
 
 exports.login = async (req, res, next) => {
-
-    console.log('login', req.body)
-
     try {
         const { email, password } = req.body
 
@@ -199,7 +196,6 @@ exports.changePassword = async (req, res, next) => {
 
 
 exports.getMe = async (req, res, next) => {
-    console.log('in auth getMe controller')
     try {
         const id = req.user.id;
 

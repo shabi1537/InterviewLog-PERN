@@ -47,7 +47,6 @@ export const SignUp = () => {
   const handleChange = (e) => {
     const { name, value } = e.target;
     setForm({ ...form, [name]: value });
-    console.log(form)
   };
 
   const handleAvatarSelect = (avatar) => {
@@ -82,7 +81,6 @@ export const SignUp = () => {
 
     try {
       // 2. Call signup mutation
-      console.log("Sending signup payload:", payload);
       await signup(payload).unwrap(); // unwrap throws error if failed
 
       // 3. Success -> show message and redirect to login page
@@ -92,9 +90,9 @@ export const SignUp = () => {
       // 4. Handle backend errors
       if (err?.data?.message) {
         alert(err.data.message);
-        console.log('signup failed', err)
+        console.warn('Signup failed', err?.status)
       } else {
-        console.log('signup failed', err)
+        console.warn('Signup failed', err?.status)
       }
     }
   };
@@ -293,9 +291,3 @@ export const SignUp = () => {
     </>
   );
 };
-
-
-
-
-//email-> dk..
-//pass-> asdf1234
