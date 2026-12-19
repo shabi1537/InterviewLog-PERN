@@ -1,0 +1,11 @@
+# Testing
+
+Run backend tests from `backend` with `npm.cmd test` on Windows (`npm test` elsewhere). The script discovers `tests/*.test.js` with Node's built-in test runner. Run frontend tests from `frontend` with `npm.cmd test`; `npm.cmd run test:watch` starts Vitest watch mode. Frontend tests use jsdom and React Testing Library. Production builds still use `vite.config.js`.
+
+Backend unit tests live in `backend/tests`. `utilities.test.js` exercises production utilities and validation with synthetic values. For a service test, import the real service and replace its model and external dependencies with scoped doubles, then assert both the result and relevant calls. Preserve existing business and authorization behavior.
+
+HTTP tests use the real Express app from `backend/app.js` and an ephemeral `127.0.0.1` listener. Use `backend/tests/helpers/isolatedApp.js` before importing the app. It supplies synthetic configuration and a mail transport double, blocks Sequelize authentication, queries and synchronization, and rejects loading the real environment module. Its temporary working directory prevents reading the repository `.env` through dotenv. Close the listener and call `cleanup()` after each isolated suite. Do not import `server.js` in HTTP tests.
+
+Frontend tests live next to the production modules under `frontend/src`. `src/test/setup.js` cleans up rendered components after each test. Create a fresh Redux store for each component test, use `MemoryRouter` for navigation, and supply synthetic account data. Mock any API client used by a new component test so it cannot contact the backend. The initial auth state and route guard tests make no network requests.
+
+Keep fixtures free of real account data, passwords, tokens, and service addresses. Tests must not use the existing PostgreSQL database or SMTP server. The current HTTP tests exercise routes and middleware with model doubles; they do not establish live database integration. Live PostgreSQL, schema adoption and migration tests require an explicitly provisioned disposable database after DB-01B. Full authentication, recovery delivery, moderation, friendship and messaging workflows and browser end-to-end tests remain outside this initial suite.

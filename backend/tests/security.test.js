@@ -227,6 +227,7 @@ test('SMTP diagnostics do not log recipients or raw authentication errors', asyn
         '../config/env': { env: { SMTP_HOST: 'localhost', SMTP_PORT: 25, SMTP_SECURE: 'false', SMTP_USER: 'test', SMTP_PASS: 'test', SMTP_FROM: 'test@example.invalid' } },
         '../config/logger': { logger },
     });
+    email.verifyEmailTransport();
     await assert.rejects(email.sendEmail({ to: 'recipient@example.invalid', subject: 'Test', html: 'Test' }), /Email delivery failed/);
     const successfulEmail = loadSource('utils/email.util.js', {
         nodemailer: {
@@ -237,6 +238,7 @@ test('SMTP diagnostics do not log recipients or raw authentication errors', asyn
         '../config/env': { env: { SMTP_HOST: 'localhost', SMTP_PORT: 25, SMTP_SECURE: 'false', SMTP_USER: 'test', SMTP_PASS: 'test', SMTP_FROM: 'test@example.invalid' } },
         '../config/logger': { logger },
     });
+    successfulEmail.verifyEmailTransport();
     await successfulEmail.sendEmail({ to: 'recipient@example.invalid', subject: 'Test', html: 'Test' });
     const output = JSON.stringify(logs);
     assert.ok(!output.includes(REFRESH_TOKEN));

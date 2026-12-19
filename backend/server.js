@@ -1,56 +1,8 @@
-const express = require('express')
-const app = express()
-
-const cookieParser = require('cookie-parser') 
-const cors = require('cors')
-
+const app = require('./app.js')
 const { connectDB } = require('./config/db.js')
 const {env} = require('./config/env.js')
 const {logger} = require('./config/logger.js')
-
-//middlewares
-const {errorHandler} = require('./middlewares/error.middleware.js')
-
-//routes
-const authRouter = require('./routes/auth.routes.js')
-const interviewExperiencesRouter = require('./routes/interviewExperiences.routes.js')
-const adminRouter = require('./routes/admin.routes.js')
-const userRouter = require('./routes/user.routes.js')
-const passwordResetRouter = require('./routes/passwordReset.routes');
-const collegeUsersRouter = require('./routes/collegeUsers.routes.js')
-const friendsRouter = require('./routes/friendship.routes.js')
-
-
-
-// Parse JSON body
-app.use(express.json());
-app.use(express.urlencoded({extended: true}))
-app.use(cors({
-    origin:['http://localhost:5173', 'http://localhost:5174'], // or your frontend URL
-    credentials: true
-}));
-
-app.use(cookieParser());
-
-
-
-app.use('/api/auth', authRouter)
-app.use('/api/interview-experiences', interviewExperiencesRouter)
-app.use('/api/user', userRouter)
-app.use('/api/password-reset', passwordResetRouter);
-
-//college-users
-app.use('/api/college-people', collegeUsersRouter)
-
-//friends
-app.use('/api/friends', friendsRouter)
-
- 
-// Admin routes
-app.use('/api/admin', adminRouter)
-
-// Global Error Handler (MUST be last)
-app.use(errorHandler);
+const { verifyEmailTransport } = require('./utils/email.util.js')
 
 const startServer = async () => {
     try {
@@ -58,6 +10,9 @@ const startServer = async () => {
 
         // Step 1: Check DB connection
         await connectDB();
+
+        // Preserve the production SMTP diagnostic without import-time network access.
+        verifyEmailTransport();
 
         // Step 2: Start listening after database authentication
         app.listen(env.PORT, () => {

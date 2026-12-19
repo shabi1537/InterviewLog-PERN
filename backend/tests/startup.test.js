@@ -18,14 +18,8 @@ function runIsolatedServer({ connectDB, mode = 'development' }) {
             callback();
         },
     };
-    const express = () => app;
-    express.json = () => () => {};
-    express.urlencoded = () => () => {};
-
     const dependencies = {
-        express,
-        'cookie-parser': () => () => {},
-        cors: () => () => {},
+        './app.js': app,
         './config/db.js': {
             connectDB: async () => {
                 events.push('connect');
@@ -36,16 +30,8 @@ function runIsolatedServer({ connectDB, mode = 'development' }) {
         './config/env.js': { env: { NODE_ENV: mode, PORT: 5000 } },
         './config/sync.js': { syncDB: () => events.push('syncDB') },
         './config/logger.js': { logger: { info() {}, error() {} } },
-        './middlewares/error.middleware.js': { errorHandler() {} },
+        './utils/email.util.js': { verifyEmailTransport() { events.push('smtp.verify'); } },
     };
-
-    for (const route of [
-        'auth', 'interviewExperiences', 'admin', 'user',
-        'passwordReset', 'collegeUsers', 'friendship',
-    ]) {
-        dependencies[`./routes/${route}.routes.js`] = () => {};
-    }
-    dependencies['./routes/passwordReset.routes'] = () => {};
 
     vm.runInNewContext(serverSource, {
         require(id) {
@@ -68,7 +54,7 @@ test('database authentication finishes before listening', async () => {
     assert.deepEqual(result.events, ['connect']);
     finishConnection();
     await tick();
-    assert.deepEqual(result.events, ['connect', 'listen:5000']);
+    assert.deepEqual(result.events, ['connect', 'smtp.verify', 'listen:5000']);
     assert.deepEqual(result.exitCodes, []);
 });
 
@@ -77,7 +63,7 @@ test('ordinary startup does not load or invoke schema synchronization', async ()
     await tick();
 
     assert.ok(!result.required.includes('./config/sync.js'));
-    assert.deepEqual(result.events, ['connect', 'listen:5000']);
+    assert.deepEqual(result.events, ['connect', 'smtp.verify', 'listen:5000']);
 });
 
 test('failed authentication prevents listening and follows the failure contract', async () => {
@@ -92,7 +78,7 @@ test('development, test, and production startup never synchronize', async () => 
     for (const mode of ['development', 'test', 'production']) {
         const result = runIsolatedServer({ connectDB: async () => {}, mode });
         await tick();
-        assert.deepEqual(result.events, ['connect', 'listen:5000'], mode);
+        assert.deepEqual(result.events, ['connect', 'smtp.verify', 'listen:5000'], mode);
         assert.ok(!result.required.includes('./config/sync.js'), mode);
     }
 });

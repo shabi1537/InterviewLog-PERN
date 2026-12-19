@@ -13,14 +13,16 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-// Verify transporter configuration (runs once on app start)
-transporter.verify((error, success) => {
-  if (error) {
-    logger.error("Email transporter verification failed");
-  } else {
-    logger.info("Email transporter is ready");
-  }
-});
+// Called explicitly by the production server, never during app imports.
+exports.verifyEmailTransport = () => {
+  transporter.verify((error) => {
+    if (error) {
+      logger.error("Email transporter verification failed");
+    } else {
+      logger.info("Email transporter is ready");
+    }
+  });
+};
 
 /**
  * Send email utility
