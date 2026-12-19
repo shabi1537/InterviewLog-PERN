@@ -1,5 +1,7 @@
 # BASE-03: isolated application runtime baseline
 
+This document preserves the BASE-03 observations at the time they occurred. The profile-statistics 500 was repaired and verified in the later **USR-01 follow-up** section below; its earlier failure remains part of the historical baseline.
+
 ## Scope and evidence
 
 DB-01B.2 was checkpointed locally as `fcda6a5260c8d6790dfb298607bec2096c5655b5`. BASE-03 used the approved isolated PostgreSQL 19.0 cluster at `127.0.0.1:55432`, database `interviewlog_migration_test`, role `interviewlog_test_user`, schema `public`. The original application database and the separate guard-test database were not accessed. Three synthetic users and colleges were created through real signup requests; their identifiers are listed below. No data was removed.
@@ -196,4 +198,18 @@ The live backend used `node server.js` on loopback port 5000; Vite used `npm.cmd
 
 ## Remaining limits and next work
 
-SMTP delivery was intentionally disabled in isolated mode and is not verified. Authentication expiry and refresh, administrator success paths, mutation workflows, browser-authenticated navigation, and end-to-end password recovery remain unverified. The original database needs its own separately authorized adoption work. Prioritize the confirmed profile-statistics 500 and password recovery mismatch as later focused tasks; assess missing routes and unfinished messaging separately. Do not turn BASE-03 diagnosis into broad feature changes.
+SMTP delivery was intentionally disabled in isolated mode and is not verified. Authentication expiry and refresh, administrator success paths, mutation workflows, browser-authenticated navigation, and end-to-end password recovery remain unverified. The original database needs its own separately authorized adoption work. At the BASE-03 checkpoint, the profile-statistics 500 and password recovery mismatch were the leading focused tasks; USR-01 has since repaired statistics as documented below. Assess missing routes and unfinished messaging separately. Do not turn BASE-03 diagnosis into broad feature changes.
+
+## USR-01 follow-up: profile statistics repaired
+
+The historical BASE-03 real HTTP result for `GET /api/user/me/stats` was 500 with the sanitized `INTERNAL_ERROR` response. USR-01 independently reproduced the same real HTTP failure and confirmed the cause in `backend/services/user.service.js`: `getUserStatsService` used `Interview.count` without obtaining the existing `Interview` model from `../models`. The sole production correction adds `Interview` to that established model destructuring. Route, controller, authentication, query conditions, response keys, database schema and frontend source are unchanged.
+
+The existing contract is HTTP 200 with `success: true`, message `User Stats Fetched`, and numeric `data.total`, `data.approved`, `data.pending`, `data.rejected`. Every query filters by the authenticated user's `user_id`; the latter three also filter by their matching status. `frontend/src/services/userApi.js` defines `getMyStats` for this path, but no current profile component invokes its generated hook. The response shape remains compatible with that API definition.
+
+The focused offline test exercised the real Express route and service with isolated model methods. Before the correction, empty and populated cases failed with HTTP 500. After it, all five focused tests passed: zero counts and exact query filters; populated counts excluding another user's records; missing and invalid authentication; and sanitized handling of a model-query failure.
+
+The approved live check reused two BASE-03 synthetic users. Before insertion, an authenticated request returned all four zeros. Four temporary synthetic Interview rows were then inserted: one `APPROVED`, one `PENDING`, and one `REJECTED` for the viewer, plus one `APPROVED` for another user. Real HTTP returned `{total:3, approved:1, pending:1, rejected:1}` for the viewer and `{total:1, approved:1, pending:0, rejected:0}` for the other user. A viewer request carrying the other user's ID as a query parameter still returned the viewer's counts. Missing and invalid tokens returned 401. The four exact interview IDs were deleted by the live script and cleanup reported 4 deleted. A rerun of the BASE-03 smoke command returned exit 0 with statistics 200; its one newly created synthetic user and college were deleted by exact identity after inspection.
+
+Post-cleanup catalog verification showed the original three BASE-03 users and colleges, zero interviews and other application rows, the same eight tables, one `0001-initial-schema.js` history row, 82 total columns including history, 96 constraints, 20 indexes and 22 enum-label rows. The original application database and guard-test database were not accessed. SMTP remained disabled in the explicitly isolated backend. No migration or dependency changed.
+
+Final USR-01 regression commands passed: backend `npm.cmd test` 50/50, PostgreSQL `npm.cmd run test:postgres` 12/12, frontend `npm.cmd test` 10/10, frontend `npm.cmd run build`, offline `npm.cmd run migrate:inspect`, changed-file JavaScript syntax checks, and `git diff --check`. The focused live script and the corrected `npm.cmd run test:runtime` each exited 0. The historical pre-fix focused test exited 1 with its two expected 500 assertions, and the pre-fix real HTTP request returned 500; those failures are retained as evidence of the regression test's signal.

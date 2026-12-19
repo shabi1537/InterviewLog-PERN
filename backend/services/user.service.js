@@ -1,5 +1,5 @@
 const db = require('../models')
-const { User, College } = db
+const { User, College, Interview } = db
 
 const { hashPassword, comparePassword } = require('../utils/password.utils')
 
