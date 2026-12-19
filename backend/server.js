@@ -6,7 +6,6 @@ const cors = require('cors')
 
 const { connectDB } = require('./config/db.js')
 const {env} = require('./config/env.js')
-const {syncDB} = require('./config/sync.js')
 const {logger} = require('./config/logger.js')
 
 //middlewares
@@ -60,10 +59,7 @@ const startServer = async () => {
         // Step 1: Check DB connection
         await connectDB();
 
-        // Step 2: Sync all models
-        await syncDB();
-
-        // Step 3: Start listening
+        // Step 2: Start listening after database authentication
         app.listen(env.PORT, () => {
             logger.info(`Server running on port ${env.PORT}`);
         });
