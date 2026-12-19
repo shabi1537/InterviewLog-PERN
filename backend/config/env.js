@@ -35,4 +35,8 @@ exports.env = {
     SMTP_PASS: requireEnv('SMTP_PASS'),
     SMTP_FROM: requireEnv('SMTP_FROM'),
     FRONTEND_URL: requireEnv('FRONTEND_URL'), // For reset password link
+
+    // Explicitly opt-in local runtime verification. Normal application behavior is unchanged.
+    ISOLATED_RUNTIME_CONFIRM: process.env.ISOLATED_RUNTIME_CONFIRM,
+    ISOLATED_RUNTIME_DB_NAME: process.env.ISOLATED_RUNTIME_DB_NAME,
 };

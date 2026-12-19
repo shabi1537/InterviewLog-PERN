@@ -9,7 +9,8 @@
     "migrate:inspect": "node scripts/migrate.js inspect",
     "migrate:apply": "node scripts/migrate.js apply",
     "migrate:catalog": "node scripts/inspect-schema.js",
-    "test:postgres": "node --test tests/integration/*.test.js"
+    "test:postgres": "node --test tests/integration/*.test.js",
+    "test:runtime": "node tests/integration/runtime.smoke.cjs"
   },
   "keywords": [],
   "author": "",

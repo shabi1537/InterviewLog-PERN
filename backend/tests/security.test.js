@@ -244,3 +244,22 @@ test('SMTP diagnostics do not log recipients or raw authentication errors', asyn
     assert.ok(!output.includes(REFRESH_TOKEN));
     assert.ok(!output.includes('recipient@example.invalid'));
 });
+
+test('explicit isolated runtime never creates or uses an SMTP transport', async () => {
+    let created = 0;
+    const logs = [];
+    const email = loadSource('utils/email.util.js', {
+        nodemailer: { createTransport() { created++; throw new Error('SMTP must remain isolated'); } },
+        '../config/env': { env: {
+            ISOLATED_RUNTIME_CONFIRM: 'I_AUTHORIZE_ISOLATED_RUNTIME',
+            ISOLATED_RUNTIME_DB_NAME: 'isolated_test',
+            DB_NAME: 'isolated_test', DB_HOST: '127.0.0.1',
+        } },
+        '../config/logger': { logger: { info: (...args) => logs.push(args), error: (...args) => logs.push(args) } },
+    });
+    email.verifyEmailTransport();
+    const result = await email.sendEmail({ to: 'nobody@example.invalid', subject: 'Test', html: 'Test' });
+    assert.equal(created, 0);
+    assert.equal(result.messageId, 'isolated-no-delivery');
+    assert.ok(logs.flat().includes('Isolated runtime mail delivery disabled'));
+});

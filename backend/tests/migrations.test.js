@@ -123,9 +123,8 @@ test('MIG-TEST-07 missing or ambiguous target configuration is rejected', () => 
     assert.throws(() => runner.requireDisposableTarget(target), /explicit password or approved local pgpass/);
 });
 
-test('MIG-TEST-08 ordinary startup does not import the migration runner', () => {
+test('MIG-TEST-08 ordinary startup does not synchronize schema', () => {
     const source = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
-    assert.ok(!source.includes('migrations/runner'));
     assert.ok(!source.includes('syncDB'));
 });
 

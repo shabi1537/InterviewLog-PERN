@@ -1,9 +1,11 @@
 const nodemailer = require("nodemailer");
 const { env } = require("../config/env");
 const { logger } = require("../config/logger");
+const isolatedMail = env.ISOLATED_RUNTIME_CONFIRM === 'I_AUTHORIZE_ISOLATED_RUNTIME' &&
+  env.DB_HOST === '127.0.0.1' && env.DB_NAME === env.ISOLATED_RUNTIME_DB_NAME;
 
 // Create reusable transporter object
-const transporter = nodemailer.createTransport({
+const transporter = isolatedMail ? null : nodemailer.createTransport({
   host: env.SMTP_HOST,
   port: Number(env.SMTP_PORT),
   secure: env.SMTP_SECURE === "true", // true only for 465
@@ -15,6 +17,10 @@ const transporter = nodemailer.createTransport({
 
 // Called explicitly by the production server, never during app imports.
 exports.verifyEmailTransport = () => {
+  if (isolatedMail) {
+    logger.info("Isolated runtime mail delivery disabled");
+    return;
+  }
   transporter.verify((error) => {
     if (error) {
       logger.error("Email transporter verification failed");
@@ -33,6 +39,7 @@ exports.verifyEmailTransport = () => {
  */
 
 exports.sendEmail = async ({ to, subject, html }) => {
+  if (isolatedMail) return { messageId: 'isolated-no-delivery' };
   try {
     const info = await transporter.sendMail({
       from: env.SMTP_FROM,

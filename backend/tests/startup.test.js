@@ -7,15 +7,15 @@ const vm = require('node:vm');
 const serverSource = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
-function runIsolatedServer({ connectDB, mode = 'development' }) {
+function runIsolatedServer({ connectDB, mode = 'development', runtime = false, databaseName = 'isolated_test' }) {
     const events = [];
     const required = [];
     const exitCodes = [];
     const app = {
         use() {},
-        listen(port, callback) {
-            events.push(`listen:${port}`);
-            callback();
+        listen(port, hostOrCallback, callback) {
+            events.push(`listen:${port}${callback ? `:${hostOrCallback}` : ''}`);
+            (callback || hostOrCallback)();
         },
     };
     const dependencies = {
@@ -27,7 +27,19 @@ function runIsolatedServer({ connectDB, mode = 'development' }) {
             },
             sequelize: { sync: () => events.push('sequelize.sync') },
         },
-        './config/env.js': { env: { NODE_ENV: mode, PORT: 5000 } },
+        './config/env.js': { env: {
+            NODE_ENV: mode, PORT: 5000,
+            ...(runtime && {
+                ISOLATED_RUNTIME_CONFIRM: 'I_AUTHORIZE_ISOLATED_RUNTIME',
+                ISOLATED_RUNTIME_DB_NAME: 'isolated_test',
+                DB_NAME: databaseName, DB_USER: 'test_user', DB_HOST: '127.0.0.1', DB_PORT: 55432,
+            }),
+        } },
+        './migrations/runner.js': {
+            async verifyConnectedTarget(_sequelize, target) {
+                events.push(`verify:${target.name}:${target.port}`);
+            },
+        },
         './config/sync.js': { syncDB: () => events.push('syncDB') },
         './config/logger.js': { logger: { info() {}, error() {} } },
         './utils/email.util.js': { verifyEmailTransport() { events.push('smtp.verify'); } },
@@ -81,4 +93,18 @@ test('development, test, and production startup never synchronize', async () => 
         assert.deepEqual(result.events, ['connect', 'smtp.verify', 'listen:5000'], mode);
         assert.ok(!result.required.includes('./config/sync.js'), mode);
     }
+});
+
+test('isolated runtime verifies the connected target before listening', async () => {
+    const result = runIsolatedServer({ connectDB: async () => {}, runtime: true });
+    await tick();
+    assert.deepEqual(result.events, ['connect', 'verify:isolated_test:55432', 'smtp.verify', 'listen:5000:127.0.0.1']);
+    assert.ok(result.required.includes('./migrations/runner.js'));
+});
+
+test('isolated runtime refuses a target-name mismatch before listening', async () => {
+    const result = runIsolatedServer({ connectDB: async () => {}, runtime: true, databaseName: 'wrong' });
+    await tick();
+    assert.deepEqual(result.events, ['connect']);
+    assert.deepEqual(result.exitCodes, [1]);
 });
