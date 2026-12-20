@@ -6,6 +6,7 @@ const { getPendingExperiencesService,
     approveExperienceService,
     getSinglePendingExperienceService,
     rejectExperienceService,
+    getAllUsersService,
 } = require('../services/admin.service.js')
 
 
@@ -109,7 +110,20 @@ exports.rejectExperience = async (req, res, next) => {
 exports.getAllUsers = async (req, res, next) => {
 
     try {
-
+        const keys = Object.keys(req.query);
+        const rawLimit = req.query.limit;
+        if (keys.some((key) => !['limit', 'cursor'].includes(key)) ||
+            (rawLimit !== undefined && (typeof rawLimit !== 'string' || !/^\d+$/.test(rawLimit) ||
+                Number(rawLimit) < 1 || Number(rawLimit) > 50)) ||
+            (req.query.cursor !== undefined &&
+                (typeof req.query.cursor !== 'string' || req.query.cursor.length === 0 || req.query.cursor.length > 512))) {
+            const error = new Error('Invalid user list query');
+            error.statusCode = 400;
+            error.errorCode = 'INVALID_USER_QUERY';
+            throw error;
+        }
+        const users = await getAllUsersService(rawLimit === undefined ? 10 : Number(rawLimit), req.query.cursor);
+        return successResponse(res, 200, 'Users fetched', users);
     } catch (error) {
         next(error)
     }

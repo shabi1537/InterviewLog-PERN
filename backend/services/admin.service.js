@@ -4,6 +4,49 @@ const { User, College, Interview } = db
 
 const { encodeCursor, decodeCursor } = require('../utils/cursor.util')
 
+const ADMIN_USER_FIELDS = ['id', 'full_name', 'email', 'role', 'is_active', 'college_id', 'createdAt'];
+
+exports.getAllUsersService = async (limit = 10, cursor) => {
+    const where = {};
+    if (cursor) {
+        const payload = decodeCursor(cursor);
+        const createdAt = new Date(payload.createdAt);
+        if (!payload.createdAt || Number.isNaN(createdAt.getTime()) ||
+            typeof payload.id !== 'string' ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(payload.id)) {
+            const error = new Error('Invalid user cursor');
+            error.statusCode = 400;
+            error.errorCode = 'INVALID_USER_CURSOR';
+            throw error;
+        }
+        where[Op.or] = [
+            { createdAt: { [Op.lt]: createdAt } },
+            { createdAt, id: { [Op.lt]: payload.id } },
+        ];
+    }
+    const rows = await User.findAll({
+        attributes: ADMIN_USER_FIELDS,
+        where,
+        limit: limit + 1,
+        order: [['createdAt', 'DESC'], ['id', 'DESC']],
+    });
+    const hasNextPage = rows.length > limit;
+    const page = rows.slice(0, limit);
+    const users = page.map((row) => Object.fromEntries(ADMIN_USER_FIELDS.map((field) => [
+        field, typeof row.get === 'function' ? row.get(field) : row[field],
+    ])));
+    const last = page.at(-1);
+    return {
+        users,
+        pagination: {
+            hasNextPage,
+            safeLimit: limit,
+            nextCursor: hasNextPage && last
+                ? encodeCursor({ createdAt: last.createdAt.toISOString(), id: last.id }) : null,
+        },
+    };
+};
+
 exports.getPendingExperiencesService = async (limit, cursor) => {
 
     console.log('limit -> ', limit, 'cursor -> ', cursor)
