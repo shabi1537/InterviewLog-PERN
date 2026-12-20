@@ -96,6 +96,27 @@ The runner checks `current_database()`, `current_user`, `session_user`, `current
 
 The owner separately approved `interviewlog_migration_guard_test` on this same isolated cluster. A read-only check confirmed it was absent before creation and empty immediately afterward. The dedicated test role then created only a synthetic `users` table and `SequelizeMeta` containing one forged `0001-initial-schema.js` row. The guarded `migrate:apply` command exited 1 with the expected partial-baseline refusal, before Umzug ran. A post-rejection catalog check still showed only those two tables, the same one history row, and zero `users` records. This demonstrates that a history row cannot silently bypass the existing-schema guard. The guard-test database is retained for review; no cleanup or rollback was performed.
 
+## DB-VERIFY-02: current migration sequence and normal database inventory
+
+The current ordered sequence is `0001-initial-schema.js`, `0002-interview-resume.js`, and `0003-chat-client-message-id.js`. Migration `0002` adds three nullable resume fields to `interviews`. Migration `0003` adds nullable `messages.client_message_id` and a unique index on `(conversation_id, sender_id, client_message_id)`. These files are historical snapshots and were not edited during DB-VERIFY-02. Offline tests now compare the baseline plus forward migrations against current model metadata and check that all three versions run once in order.
+
+An authorized **read-only** inspection of the normal local database connected to `interview_app` on `localhost:5433` as `postgres`, schema `public`, PostgreSQL 19.0. The session reported `transaction_read_only=on`. It found all eight baseline tables, 81 baseline application columns, matching enum values and baseline column definitions, but no `SequelizeMeta` table. It lacks all three resume fields, the chat client-message-ID field, and its retry index. Five unique definitions (`colleges.name`, `users.email`, `email_verifications.email`, `email_verifications.token`, and `password_resets.token`) each have three equivalent constraints instead of one. These redundant constraints are not evidence of missing uniqueness. Aggregate counts were two users, one college, and zero rows in the other six application tables. No row contents were inspected.
+
+The approved isolated target `interviewlog_migration_test` on `127.0.0.1:55432` was also checked read-only. Its history has one row for each of `0001`, `0002`, and `0003`. It has the three resume fields, nullable `messages.client_message_id`, and `messages_sender_client_message_unique` on the intended three columns. Catalog differences between normal and isolated targets, excluding generated constraint names and redundant copies, were exactly those four forward-migration columns, the chat retry index, and migration history.
+
+### Required plan before normal-database writes
+
+1. Provision an inspection and migration role with only the required privileges; the current configured `postgres` role is a superuser. Keep credentials outside source control.
+2. Take a secure backup of `interview_app`, restore it to a separate approved target, and verify that the restored schema and representative application behavior work.
+3. Reconfirm the baseline schema and check existing records against any proposed new constraints. Review the redundant unique constraints separately; do not drop them as part of an unreviewed adoption.
+4. Prepare a one-time, explicit baseline-history adoption step only after the restored and source schemas have been verified. Review its exact SQL, target identity, transaction, and failure procedure before approval. Do not run the initial migration against existing tables or insert `SequelizeMeta` rows automatically.
+5. After baseline adoption is separately approved and verified, plan application of `0002` and `0003` through the guarded migration workflow or a reviewed normal-database migration procedure. Test on the restored target first, including repeat-run behavior and model compatibility.
+6. Define backup restoration and incident steps before any normal-database write. Run only one migration process at a time; the runner does not serialize concurrent processes.
+
+DB-VERIFY-02 performed no backup, adoption, migration, schema change, or application-data modification on the normal database. Local startup guidance is in [LOCAL_STARTUP.md](LOCAL_STARTUP.md).
+
+## Historical baseline notes
+
 BASE-03 used the main disposable database for separately authorized application runtime checks. Its schema and one migration-history row remained intact; three identified synthetic users and colleges were retained. See [RUNTIME_BASELINE.md](RUNTIME_BASELINE.md) for the runtime setup, fixture inventory, and post-run catalog counts. The original application database remained outside scope.
 
 ### Existing database adoption planning only

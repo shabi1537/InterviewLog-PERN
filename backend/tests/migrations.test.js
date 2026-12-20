@@ -6,7 +6,34 @@ const { Sequelize } = require('sequelize');
 const { memoryStorage } = require('umzug');
 const migration = require('../migrations/0001-initial-schema');
 const resumeMigration = require('../migrations/0002-interview-resume');
+const chatMigration = require('../migrations/0003-chat-client-message-id');
 const runner = require('../migrations/runner');
+
+const migrationFiles = () => fs.readdirSync(path.join(__dirname, '..', 'migrations'))
+    .filter((name) => /^\d{4}-[a-z0-9-]+\.js$/.test(name)).sort();
+
+async function forwardChanges() {
+    const columns = new Map();
+    const indexes = new Map();
+    const queryInterface = {
+        async addColumn(table, field, definition, options) {
+            assert.equal(options.transaction, 'synthetic-transaction');
+            if (!columns.has(table)) columns.set(table, {});
+            assert.ok(!Object.hasOwn(columns.get(table), field), `${table}.${field} added twice`);
+            columns.get(table)[field] = definition;
+        },
+        async addIndex(table, fields, options) {
+            assert.equal(options.transaction, 'synthetic-transaction');
+            if (!indexes.has(table)) indexes.set(table, []);
+            indexes.get(table).push({ name: options.name, fields, unique: Boolean(options.unique) });
+        },
+    };
+    const sequelize = { transaction: async (callback) => callback('synthetic-transaction') };
+    for (const step of [resumeMigration, chatMigration]) {
+        await step.up({ context: { queryInterface, sequelize } });
+    }
+    return { columns, indexes };
+}
 
 function declaredModels() {
     const sequelize = new Sequelize('synthetic', 'synthetic', 'synthetic', { dialect: 'postgres', logging: false });
@@ -21,26 +48,37 @@ function declaredModels() {
 }
 
 test('MIG-TEST-01 versioned files are discovered in deterministic order', async () => {
-    assert.deepEqual(runner.listMigrationFiles(), ['0001-initial-schema.js', '0002-interview-resume.js']);
+    const files = migrationFiles();
+    assert.deepEqual(files.slice(0, 3), [
+        '0001-initial-schema.js', '0002-interview-resume.js', '0003-chat-client-message-id.js',
+    ]);
+    assert.deepEqual(runner.listMigrationFiles(), files);
     const sequelize = new Sequelize('synthetic', 'synthetic', 'synthetic', { dialect: 'postgres', logging: false });
     try {
         const discovered = await runner.createMigrator(sequelize).migrations();
-        assert.deepEqual(discovered.map(({ name }) => name), ['0001-initial-schema.js', '0002-interview-resume.js']);
+        assert.deepEqual(discovered.map(({ name }) => name), files);
     } finally {
         await sequelize.close();
     }
 });
 
-test('MIG-TEST-02 baseline contains every declared application table and column', () => {
+test('MIG-TEST-02 baseline and forward migrations contain every declared application table and column', async () => {
     const models = declaredModels();
+    const forward = await forwardChanges();
     const declared = Object.values(models).map((model) => model.getTableName()).sort();
     assert.deepEqual(migration.applicationTables.slice().sort(), declared);
     for (const model of Object.values(models)) {
         const table = migration.schema.find((entry) => entry.table === model.getTableName());
-        const fields = Object.values(model.rawAttributes).map((attribute) => attribute.field)
-            .filter((field) => !(model.name === 'Interview' && Object.hasOwn(resumeMigration.columns, field))).sort();
-        assert.deepEqual(Object.keys(table.columns).sort(), fields, model.name);
+        const fields = Object.values(model.rawAttributes).map((attribute) => attribute.field).sort();
+        for (const field of Object.keys(forward.columns.get(table.table) || {})) {
+            assert.ok(!Object.hasOwn(table.columns, field), `${table.table}.${field} already in baseline`);
+        }
+        const combined = { ...table.columns, ...forward.columns.get(table.table) };
+        assert.deepEqual(Object.keys(combined).sort(), fields, model.name);
     }
+    assert.deepEqual([...forward.columns.keys()].sort(), ['interviews', 'messages']);
+    assert.deepEqual(Object.keys(forward.columns.get('interviews')).sort(), Object.keys(resumeMigration.columns).sort());
+    assert.deepEqual(Object.keys(forward.columns.get('messages')), ['client_message_id']);
 });
 
 test('RES-01 nullable resume columns match the Interview model without changing the baseline', async () => {
@@ -52,6 +90,19 @@ test('RES-01 nullable resume columns match the Interview model without changing 
         assert.equal(definition.allowNull, attribute.allowNull, name);
     }
     await assert.rejects(resumeMigration.down(), /Forward-only/);
+});
+
+test('CHAT-02 adds nullable client message ID and one unique retry index without changing the baseline', async () => {
+    const forward = await forwardChanges();
+    const field = forward.columns.get('messages').client_message_id;
+    const model = declaredModels().Message.rawAttributes.client_message_id;
+    assert.equal(field.type.toString(), model.type.toString());
+    assert.equal(field.allowNull, true);
+    assert.deepEqual(forward.indexes.get('messages'), [{
+        name: 'messages_sender_client_message_unique',
+        fields: ['conversation_id', 'sender_id', 'client_message_id'], unique: true,
+    }]);
+    await assert.rejects(chatMigration.down(), /Forward-only/);
 });
 
 test('MIG-TEST-03 create operations follow foreign-key dependency order', async () => {
@@ -72,11 +123,12 @@ test('MIG-TEST-03 create operations follow foreign-key dependency order', async 
     assert.deepEqual(created, migration.applicationTables);
 });
 
-test('MIG-TEST-04 important column types, nullability, defaults and references match models', () => {
+test('MIG-TEST-04 important column types, nullability, defaults and references match models', async () => {
+    const forward = await forwardChanges();
     for (const model of Object.values(declaredModels())) {
-        const columns = migration.schema.find((entry) => entry.table === model.getTableName()).columns;
+        const table = model.getTableName();
+        const columns = { ...migration.schema.find((entry) => entry.table === table).columns, ...forward.columns.get(table) };
         for (const attribute of Object.values(model.rawAttributes)) {
-            if (model.name === 'Interview' && Object.hasOwn(resumeMigration.columns, attribute.field)) continue;
             const actual = columns[attribute.field];
             const normalizedType = model.sequelize.normalizeDataType(actual.type);
             assert.equal(normalizedType.toString(), attribute.type.toString(), `${model.name}.${attribute.field} type`);
@@ -95,22 +147,25 @@ test('MIG-TEST-04 important column types, nullability, defaults and references m
     }
 });
 
-test('MIG-TEST-05 enums and declared indexes match initialized model metadata', () => {
+test('MIG-TEST-05 enums and declared indexes match initialized model metadata', async () => {
+    const forward = await forwardChanges();
     for (const model of Object.values(declaredModels())) {
         const table = migration.schema.find((entry) => entry.table === model.getTableName());
+        const columns = { ...table.columns, ...forward.columns.get(table.table) };
         for (const attribute of Object.values(model.rawAttributes)) {
             if (attribute.type.values) {
-                assert.deepEqual(table.columns[attribute.field].type.values, attribute.type.values, `${model.name}.${attribute.field}`);
+                assert.deepEqual(columns[attribute.field].type.values, attribute.type.values, `${model.name}.${attribute.field}`);
             }
         }
-        const indexes = (table.indexes || []).map(({ name, fields, unique }) => ({ name, fields, unique: Boolean(unique) }));
+        const indexes = [...(table.indexes || []).map(({ name, fields, unique }) => ({ name, fields, unique: Boolean(unique) })),
+            ...(forward.indexes.get(table.table) || [])];
         const declared = model.options.indexes.map(({ name, fields, unique }) => ({ name, fields, unique: Boolean(unique) }));
         assert.deepEqual(indexes, declared, model.name);
     }
 });
 
 test('MIG-TEST-06 offline inspection discovers files without a database target', () => {
-    assert.deepEqual(runner.listMigrationFiles(), ['0001-initial-schema.js', '0002-interview-resume.js']);
+    assert.deepEqual(runner.listMigrationFiles(), migrationFiles());
     assert.ok(!require.cache[require.resolve('../config/env.js')]);
 });
 
@@ -202,15 +257,29 @@ test('initial rollback refuses destructive table removal', async () => {
     await assert.rejects(migration.down(), /rollback is disabled/);
 });
 
-test('Umzug records the initial version and does not apply it twice with offline storage', async () => {
+test('Umzug records every version and does not reapply them with offline storage', async () => {
     const created = [];
+    const forwardIndexes = [];
     const queryInterface = {
         async showAllTables() { return []; },
         async createTable(name) { created.push(name); },
-        async addIndex() {},
+        async addIndex(table, fields, options) {
+            if (options.name === 'messages_sender_client_message_unique') {
+                assert.equal(table, 'messages');
+                assert.deepEqual(fields, ['conversation_id', 'sender_id', 'client_message_id']);
+                assert.equal(options.unique, true);
+                assert.equal(options.transaction, 'synthetic-transaction');
+                forwardIndexes.push(options.name);
+            }
+        },
         async addColumn(name, field, definition, options) {
-            assert.equal(name, 'interviews');
-            assert.ok(Object.hasOwn(resumeMigration.columns, field));
+            if (name === 'interviews') {
+                assert.ok(Object.hasOwn(resumeMigration.columns, field));
+            } else {
+                assert.equal(name, 'messages');
+                assert.equal(field, 'client_message_id');
+                assert.equal(definition.type.toString(), declaredModels().Message.rawAttributes.client_message_id.type.toString());
+            }
             assert.equal(definition.allowNull, true);
             assert.equal(options.transaction, 'synthetic-transaction');
             created.push(field);
@@ -221,10 +290,12 @@ test('Umzug records the initial version and does not apply it twice with offline
         transaction: async (callback) => callback('synthetic-transaction'),
     };
     const migrator = runner.createMigrator(sequelize, memoryStorage());
-    assert.deepEqual((await migrator.up()).map(({ name }) => name), ['0001-initial-schema.js', '0002-interview-resume.js']);
-    assert.deepEqual(created, [...migration.applicationTables, ...Object.keys(resumeMigration.columns)]);
+    assert.deepEqual((await migrator.up()).map(({ name }) => name), migrationFiles());
+    assert.deepEqual(created, [...migration.applicationTables, ...Object.keys(resumeMigration.columns), 'client_message_id']);
+    assert.deepEqual(forwardIndexes, ['messages_sender_client_message_unique']);
     assert.deepEqual(await migrator.up(), []);
-    assert.deepEqual(created, [...migration.applicationTables, ...Object.keys(resumeMigration.columns)]);
+    assert.deepEqual(created, [...migration.applicationTables, ...Object.keys(resumeMigration.columns), 'client_message_id']);
+    assert.deepEqual(forwardIndexes, ['messages_sender_client_message_unique']);
 });
 
 test('a schema operation failure stops the migration before later tables', async () => {
