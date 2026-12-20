@@ -1,10 +1,10 @@
 # Local startup and database readiness
 
-## Current normal database state (DB-VERIFY-02)
+## Current normal database state (DB-02B)
 
-The locally configured normal target is `interview_app` on `localhost:5433`. An authorized read-only inspection found eight application tables and two user rows. It has no `SequelizeMeta` history, no three interview resume columns, and no `messages.client_message_id` or its unique retry index. Its baseline column definitions, enum values, and required relationships match the initial migration; several unique constraints are redundant copies. No schema or records were changed.
+The locally configured normal target is `interview_app` on `localhost:5433`. DB-02B created a retained custom-format backup, verified a transactional restore into fresh `interviewlog_db02b_restore`, then adopted baseline `0001` and applied forward migrations `0002` and `0003` under separate source-write approval. `SequelizeMeta` contains each version once. All three nullable interview resume columns, nullable `messages.client_message_id`, and the message retry unique index are present. Counts and content digests of existing records in all eight application tables stayed unchanged. The five pre-existing sets of redundant unique constraints were left intact. See [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md) for backup and recovery details.
 
-The database is reachable through its configured identity; normal backend startup was not tested during this read-only inspection. Resume and chat retry operations require the missing forward migrations. Do not run `migrate:apply` against this database: the guarded runner rejects an existing schema without baseline history. Complete a separately approved backup, restore check, baseline adoption, and forward migration plan first. See [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md).
+Normal backend startup returned HTTP 401 from `/api/auth/me`, indicating that the API is reachable and no session was supplied. The Vite login page returned HTTP 200. Startup did not synchronize the schema. SMTP transporter verification failed during startup, so email delivery needs separate diagnosis before relying on new signup verification. No email was sent during the DB-02B availability check. Do not use the disposable `migrate:apply` command against this normal database; the scoped `migrate:normal` command is documented in [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md).
 
 ## Environment
 
@@ -35,4 +35,6 @@ catch { $_.Exception.Response.StatusCode.value__ }
 
 An HTTP `401` from `/api/auth/me` means the backend is reachable and a session is needed. Open `http://localhost:5173/signup` or `http://localhost:5173/login`. After login, `http://localhost:5173/profile` is protected; reload it to check session restoration, then log out. A verification email link needs both servers running and must be opened before its expiry.
 
-If the backend exits before listening, check database host/port and authentication settings locally. Errors such as `column does not exist` or `relation "SequelizeMeta" does not exist` point to schema/history readiness; do not use automatic synchronization, delete data, or insert migration history to bypass them. A `FETCH_ERROR` on the verification page indicates that the browser cannot reach the backend. The normal database was inspected read-only; no migration or adoption was authorized in DB-VERIFY-02.
+If the backend exits before listening, check database host/port and authentication settings locally. Errors such as `column does not exist` or `relation "SequelizeMeta" does not exist` point to schema/history readiness; do not use automatic synchronization, delete data, or insert migration history to bypass them. A `FETCH_ERROR` on the verification page indicates that the browser cannot reach the backend.
+
+Manual use checklist: open `/signup` or `/login`, sign in with your own account or register, confirm email verification if registering, open `/profile`, visit interview pages, then open friendship and Inbox pages. These browser flows were not performed during DB-02B. Email verification will require the SMTP startup issue to be resolved first.

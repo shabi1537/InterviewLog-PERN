@@ -193,7 +193,7 @@ async function main() {
     }
 }
 
-main().catch((error) => {
+if (require.main === module) main().catch((error) => {
     const safe = error.message.startsWith('Baseline incompatible:') ||
         error.message.startsWith('Baseline adoption is restricted') ||
         error.message.startsWith('Explicit baseline adoption confirmation') ||
@@ -201,3 +201,5 @@ main().catch((error) => {
     process.stderr.write(`${safe ? error.message : 'Baseline adoption failed; inspect the approved restored target without changing it'}\n`);
     process.exitCode = 1;
 });
+
+module.exports = { inspectBaseline, BASELINE };

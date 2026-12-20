@@ -8,9 +8,32 @@ const migration = require('../migrations/0001-initial-schema');
 const resumeMigration = require('../migrations/0002-interview-resume');
 const chatMigration = require('../migrations/0003-chat-client-message-id');
 const runner = require('../migrations/runner');
+const normal = require('../scripts/adopt-normal-database');
 
 const migrationFiles = () => fs.readdirSync(path.join(__dirname, '..', 'migrations'))
     .filter((name) => /^\d{4}-[a-z0-9-]+\.js$/.test(name)).sort();
+
+test('normal adoption target rejects missing, renamed, or redirected configuration before connecting', async () => {
+    const valid = {
+        NORMAL_DB_HOST: 'localhost', NORMAL_DB_PORT: '5433',
+        NORMAL_DB_NAME: 'interview_app', NORMAL_DB_USER: 'postgres',
+        NORMAL_DB_PASS: 'synthetic-only', NORMAL_DB_CONFIRM_NAME: 'interview_app',
+    };
+    assert.throws(() => normal.requireTarget({}), /configuration missing/);
+    for (const [key, value] of [
+        ['NORMAL_DB_HOST', '127.0.0.1'], ['NORMAL_DB_PORT', '5432'],
+        ['NORMAL_DB_NAME', 'other'], ['NORMAL_DB_USER', 'other'],
+        ['NORMAL_DB_CONFIRM_NAME', 'other'],
+    ]) {
+        assert.throws(() => normal.requireTarget({ ...valid, [key]: value }), /does not match/);
+    }
+    assert.deepEqual(normal.requireTarget(valid), {
+        host: 'localhost', port: 5433, name: 'interview_app',
+        user: 'postgres', password: 'synthetic-only',
+    });
+    await assert.rejects(normal.run('adopt', valid), /confirmation is required/);
+    await assert.rejects(normal.run('apply', valid), /confirmation is required/);
+});
 
 async function forwardChanges() {
     const columns = new Map();
