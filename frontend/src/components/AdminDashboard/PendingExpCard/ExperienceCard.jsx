@@ -2,8 +2,11 @@ export const ExperienceCard = ({ experience, onClick, reference, isLast }) => {
     return (
         <div
             onClick={onClick}
+            role={onClick ? 'button' : undefined}
+            tabIndex={onClick ? 0 : undefined}
+            onKeyDown={onClick ? (event) => { if (event.key === 'Enter' || event.key === ' ') onClick() } : undefined}
             ref={isLast ? reference : null}
-            className="bg-white p-6 rounded-xl shadow border border-gray-100 mb-100">
+            className={`bg-white p-6 rounded-xl shadow border border-gray-100 mb-4 ${onClick ? 'cursor-pointer' : ''}`}>
 
             <div className="flex justify-between items-center mb-2">
                 <h2 className="text-lg font-semibold">
@@ -24,4 +27,4 @@ export const ExperienceCard = ({ experience, onClick, reference, isLast }) => {
             </div>
         </div>
     );
-};  
+};

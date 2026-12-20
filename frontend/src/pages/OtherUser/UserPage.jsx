@@ -56,14 +56,9 @@ export const UserPage = () => {
             setSelectedGridHeader('Experiences')
             setIsMyExperiencesOpen(true)
             setIsPostsOpen(false)
-            handleExpClick()
         }
 
 
-    }
-
-    const handleExpClick = () => {
-        console.log(experiences)
     }
 
     const handleAddFriend = async () => {
@@ -249,13 +244,10 @@ export const UserPage = () => {
                         {selectedGridHeader === 'Experiences' &&
                             userData?.data?.connectionStatus === 'ACCEPTED' && (
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
-                                    {isExperiencesLoading ? (
-                                        <ProfilePageExperienceLoader w='60' h='60' />
-                                    ) : (
-                                        experiences.data.map((exp) => (
-                                            <MyExperienceCard onClick={() => navigate(`/experience/${exp.id}`)} key={exp.id} experience={exp} />
-                                        ))
-                                    )}
+                                    <p>Approved interviews from your college are available in college experiences.</p>
+                                    <button type="button" onClick={() => navigate('/my-college-experiences')}>
+                                        Browse college experiences
+                                    </button>
                                 </div>
                             )}
 

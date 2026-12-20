@@ -8,7 +8,7 @@ import { UpdateExperienceLoader } from '../../../components/Loader/UpdateExperie
 export const UpdateExperience = () => {
 
     //states
-    const [isLoading, setIsLoading] = useState(false)
+    const [actionError, setActionError] = useState('')
     const [formData, setFormData] = useState({
         title: "",
         company_name: "",
@@ -29,8 +29,8 @@ export const UpdateExperience = () => {
     const { data: response, isLoading: loadingExp, error } = useGetMySingleExperienceQuery(id, {
         refetchOnMountOrArgChange:true,
     })
-    const [updateInterviewExperience, { isLoading: loadingUpdateExp, error: updateError }] = useUpdateInterviewExperienceMutation()
-    const [deleteInterviewExperience, {isLoading: loadingDeleteExp, error: deleteError}] = useDeleteInterviewExperienceMutation()
+    const [updateInterviewExperience, { isLoading: loadingUpdateExp }] = useUpdateInterviewExperienceMutation()
+    const [deleteInterviewExperience, {isLoading: loadingDeleteExp}] = useDeleteInterviewExperienceMutation()
 
     const handleChange = (e) => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
@@ -38,41 +38,27 @@ export const UpdateExperience = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        console.log(formData)
+        if (loadingUpdateExp || loadingDeleteExp) return
+        setActionError('')
         try {
-            await postInterviewExperience(formData).unwrap()
-            console.log(data)
+            await updateInterviewExperience({ id, formData }).unwrap()
+            navigate(`/experience/${id}`)
         } catch (err) {
-            console.log('error in posting : ', error)
+            setActionError(err?.data?.errors?.[0] || err?.data?.message || 'Could not update experience.')
         }
 
     };
 
 
-    const handleUpdateClick = async (e) => {
-
-        e.preventDefault()
-        console.log('In update func', formData)
-
-        try {
-            await updateInterviewExperience({ id, formData }).unwrap()
-            console.log('updated succesfully')
-            navigate('/profile')
-        } catch (error) {
-            console.log(error)
-        }
-
-
-    }
-
     const handleDeleteClick = async (e) => {
         e.preventDefault()
-        console.log('In delete func', formData)
+        if (loadingUpdateExp || loadingDeleteExp || !window.confirm('Delete this interview experience?')) return
+        setActionError('')
         try {
             await deleteInterviewExperience(id).unwrap()
             navigate('/profile')
-        } catch (error) {
-            console.log(error)
+        } catch (err) {
+            setActionError(err?.data?.message || 'Could not delete experience.')
         }
     }
 
@@ -98,7 +84,8 @@ export const UpdateExperience = () => {
             <UserNavbar />
 
 
-            {loadingExp || loadingUpdateExp || loadingDeleteExp? <UpdateExperienceLoader h='70' w='70' /> :
+            {loadingExp ? <UpdateExperienceLoader h='70' w='70' /> : error ?
+                <main className="min-h-screen pt-28 text-center text-red-600">Interview experience unavailable.</main> :
 
                 <main className="min-h-screen bg-gray-50 pt-28 px-4">
                     <div className="max-w-3xl mx-auto">
@@ -242,22 +229,22 @@ export const UpdateExperience = () => {
                             </div>
 
                             {/* Submit */}
+                            {actionError && <p role="alert" className="text-red-600">{actionError}</p>}
                             <div className="flex justify-end gap-5">
                                 <button
                                     type="submit"
-                                    disabled={loadingUpdateExp}
-                                    onClick={handleUpdateClick}
+                                    disabled={loadingUpdateExp || loadingDeleteExp}
                                     className="px-6 py-2 bg-blue-500 text-white font-medium rounded-xl hover:bg-blue-400 disabled:opacity-50"
                                 >
-                                    {loadingUpdateExp ? "Posting..." : "Update"}
+                                    {loadingUpdateExp ? "Updating..." : "Update"}
                                 </button>
                                 <button
-                                    type="submit"
-                                    disabled={loadingUpdateExp}
+                                    type="button"
+                                    disabled={loadingUpdateExp || loadingDeleteExp}
                                     onClick={handleDeleteClick}
                                     className="px-6 py-2 bg-red-500 text-white font-medium rounded-xl cursor-pointer hover:bg-red-400 disabled:opacity-50"
                                 >
-                                    Delete
+                                    {loadingDeleteExp ? 'Deleting...' : 'Delete'}
                                 </button>
                             </div>
 

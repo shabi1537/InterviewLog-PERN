@@ -61,6 +61,6 @@ export const baseApi = createApi({
   baseQuery: baseQueryWithReauth,
   tagTypes: ["User", "Posts", "CollegeExperiences", "MyExperiences",
     "MyFriends", "Friend", "SentRequests", "PendingRequests", "BlockList",
-    "MySingleExperience", "CollegePeoples", "CollegeUser"],
+    "MySingleExperience", "CollegePeoples", "CollegeUser", "AdminInterviews"],
   endpoints: () => ({}),
 });

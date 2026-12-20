@@ -1,15 +1,14 @@
 import React, { useState } from "react";
 import { UserNavbar } from "../../../components/UserNavbar/UserNavbar";
-import api from "../../../api/axios";
 import { useNavigate } from "react-router-dom";
 import { Select } from "../../../components/ExperiencePage/PostExperience/Select";
 import { usePostInterviewExperienceMutation } from "../../../services/experienceApi";
-import { BallTriangleLoader } from "../../../components/Loader/BallTriangleLoader";
 
 export const PostExperience = () => {
     const navigate = useNavigate();
 
-    const [postInterviewExperience, { isLoading, error, data }] = usePostInterviewExperienceMutation()
+    const [postInterviewExperience, { isLoading }] = usePostInterviewExperienceMutation()
+    const [submissionError, setSubmissionError] = useState('')
 
     const [formData, setFormData] = useState({
         title: "",
@@ -28,19 +27,16 @@ export const PostExperience = () => {
 
     const handleSubmit = async (e) => {
         e.preventDefault();
-        console.log(formData)
+        if (isLoading) return
+        setSubmissionError('')
         try {
-            await postInterviewExperience(formData).unwrap()
-            console.log(data)
+            const response = await postInterviewExperience(formData).unwrap()
+            navigate(`/experience/${response.data.id}`)
         } catch (err) {
-            console.log('error in posting : ',error)
+            setSubmissionError(err?.data?.errors?.[0] || err?.data?.message || 'Could not post experience. Please try again.')
         }
 
     };
-
-    if(isLoading){
-        return <BallTriangleLoader/>
-    }
 
     return (
         <>
@@ -193,6 +189,7 @@ export const PostExperience = () => {
                         </div>
 
                         {/* Submit */}
+                        {submissionError && <p role="alert" className="text-red-600">{submissionError}</p>}
                         <div className="flex justify-end">
                             <button
                                 type="submit"

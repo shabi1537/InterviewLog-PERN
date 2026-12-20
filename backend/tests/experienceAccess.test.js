@@ -213,3 +213,21 @@ test('EXP-TEST-13/14/15 admin moderation is backend-only and owner statistics re
         })).status, 400);
     });
 });
+
+test('EXP-02 rejection requires a supported moderation reason before any write', async () => {
+    let writes = 0;
+    await withModels({
+        'User.findByPk': async (id) => user(id),
+        'Interview.update': async () => { writes++; return [0, []]; },
+    }, async () => {
+        for (const body of [{}, { reason: 'Other' }]) {
+            const result = await request(`/api/admin/interviews/${ids.aPending}/reject`, {
+                method: 'PATCH',
+                headers: { ...auth('admin'), 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+            assert.equal(result.status, 400);
+        }
+    });
+    assert.equal(writes, 0);
+});

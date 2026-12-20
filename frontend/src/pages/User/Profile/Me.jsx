@@ -33,7 +33,7 @@ export const Me = () => {
   const navigate = useNavigate();
 
   //RTK
-  const { data: experiences = [], isLoading: isExperiencesLoading } = useGetMyExperiencesQuery(undefined, {
+  const { data: experiences, isLoading: isExperiencesLoading, isError: experiencesError } = useGetMyExperiencesQuery(undefined, {
     skip: selectedGridHeader !== 'Experiences',
   });
 
@@ -134,7 +134,8 @@ export const Me = () => {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
                 {isExperiencesLoading ? (
                   <ProfilePageExperienceLoader w='60' h='60' />
-                ) : (
+                ) : experiencesError ? <p role="alert">Could not load your experiences.</p> :
+                (experiences?.data ?? []).length === 0 ? <p>No interview experiences yet.</p> : (
                   experiences.data.map((exp) => (
                     <MyExperienceCard onClick={() => navigate(`/experience/${exp.id}`)} key={exp.id} experience={exp} />
                   ))

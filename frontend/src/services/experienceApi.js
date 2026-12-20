@@ -11,6 +11,7 @@ const experienceApi = baseApi.injectEndpoints({
                 method: 'GET',
                 params: cursor ? { limit, cursor } : {limit},
             }),
+            providesTags: [{ type: 'CollegeExperiences', id: 'LIST' }],
  
         }),
 
@@ -59,7 +60,10 @@ const experienceApi = baseApi.injectEndpoints({
                 method: 'POST',
                 body: data,
             }),
-            invalidatesTags: [{ type: 'MyExperiences', id: 'LIST' }],
+            invalidatesTags: (result, error) => error ? [] : [
+                { type: 'MyExperiences', id: 'LIST' },
+                { type: 'AdminInterviews', id: 'PENDING' },
+            ],
         }),
 
         updateInterviewExperience: builder.mutation({
@@ -68,8 +72,10 @@ const experienceApi = baseApi.injectEndpoints({
                 method: 'PATCH',
                 body: formData,
             }),
-            invalidatesTags: (result, error, { id }) => [
-                { type: 'MyExperiences', id },
+            invalidatesTags: (result, error, { id }) => error ? [] : [
+                { type: 'MyExperiences', id }, { type: 'MyExperiences', id: 'LIST' },
+                { type: 'CollegeExperiences', id }, { type: 'CollegeExperiences', id: 'LIST' },
+                { type: 'AdminInterviews', id: 'PENDING' },
             ],
         }),
 
@@ -78,7 +84,13 @@ const experienceApi = baseApi.injectEndpoints({
                 url: `/interview-experiences/${id}`,
                 method: 'DELETE',
             }),
-            invalidatesTags: [{ type: 'MyExperiences', id: 'LIST' }],
+            invalidatesTags: (result, error, id) => error ? [] : [
+                { type: 'MyExperiences', id }, { type: 'MyExperiences', id: 'LIST' },
+                { type: 'CollegeExperiences', id }, { type: 'CollegeExperiences', id: 'LIST' },
+                { type: 'AdminInterviews', id: 'PENDING' },
+                { type: 'AdminInterviews', id: 'APPROVED' },
+                { type: 'AdminInterviews', id: 'REJECTED' },
+            ],
         }),
 
     }),

@@ -25,3 +25,7 @@ AUTH-SESSION-01 adds `backend/tests/authSession.test.js` and `frontend/src/servi
 AUTH-REC-01 adds focused React form tests in `frontend/src/pages/Auth/recovery.test.jsx`. The opt-in `node tests/integration/passwordRecovery.live.cjs` checks the real Express and PostgreSQL recovery journey on the approved isolated target; it captures email content in process without SMTP delivery and removes its exact synthetic fixtures. It is excluded from default backend tests. See [PASSWORD_RECOVERY.md](PASSWORD_RECOVERY.md) for flow, token storage and deployment limits.
 
 ADM-01 adds `backend/tests/adminUsers.test.js` to the default offline backend tests. The opt-in `node tests/integration/adminUsers.live.cjs` checks the existing admin users route against the approved isolated PostgreSQL target and deletes its two users and college by exact ID. It is excluded from default tests. See [ADMIN_USERS.md](ADMIN_USERS.md) for the API contract and scope.
+
+# EXP-02 interview workflow
+
+The interview workflow has focused offline checks in `backend/tests/experienceAccess.test.js` and `frontend/src/pages/User/Experiences/experienceWorkflow.test.jsx`. Its opt-in real HTTP check is `backend/tests/integration/experienceWorkflow.live.cjs`; see [INTERVIEW_WORKFLOW.md](INTERVIEW_WORKFLOW.md) for the exact isolated target guard and fixture scope. It is excluded from normal `npm.cmd test`.

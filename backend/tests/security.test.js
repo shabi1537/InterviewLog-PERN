@@ -148,11 +148,16 @@ test('SEC-TEST-05 authentication keeps internal password and refresh-token acces
     const comparisons = [];
     const user = {
         id: 'viewer', role: 'USER', email: 'owner@example.invalid', password: PASSWORD_HASH,
-        refresh_token: REFRESH_TOKEN, async save() {},
+        refresh_token: REFRESH_TOKEN, is_active: true, async save() {},
     };
     const service = loadSource('services/auth.service.js', {
         crypto: require('node:crypto'),
-        '../models': { User: { async findOne(options) { queries.push(options); return user; } }, College: {}, EmailVerification: {}, PasswordReset: {} },
+        sequelize: { Op: {} },
+        '../config/env': { env: {} },
+        '../models': { User: {
+            async findOne(options) { queries.push(options); return user; },
+            async update() { return [1]; },
+        }, College: {}, EmailVerification: {}, PasswordReset: {} },
         '../utils/password.utils': { hashPassword() {}, async comparePassword(...args) { comparisons.push(args); return true; } },
         '../utils/jwt.util': {
             generateAccessToken: () => 'TEST_ACCESS_TOKEN',
@@ -179,6 +184,7 @@ test('SEC-TEST-07 corrected backend paths do not log synthetic credentials', asy
             },
         },
         '../utils/response.utils.js': require('../utils/response.utils'),
+        '../utils/authCookies': require('../utils/authCookies'),
     }, logs);
     const res = response();
     res.cookie = () => res;

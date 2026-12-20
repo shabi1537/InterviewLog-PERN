@@ -4,6 +4,8 @@ const adminRouter = express.Router()
 const { authMiddleware } = require('../middlewares/auth.middleware')
 const { adminMiddleware } = require('../middlewares/admin.middleware')
 const { validateInterviewId } = require('../middlewares/interviewId.middleware')
+const { validate } = require('../middlewares/validate.middleware')
+const { rejectExperienceSchema } = require('../validations/adminInterview.validation')
 const { getPendingExperiences,
     getApprovedExperiences,
     getRejectedExperiences,
@@ -24,7 +26,7 @@ adminRouter.get('/interviews/pending/:id', getSinglePendingExperience)
 
 // PATCH approve an experience
 adminRouter.patch('/interviews/:id/approve', approveExperience)
-adminRouter.patch('/interviews/:id/reject', rejectExperience)
+adminRouter.patch('/interviews/:id/reject', validate(rejectExperienceSchema), rejectExperience)
 
 adminRouter.get('/users', getAllUsers)
 

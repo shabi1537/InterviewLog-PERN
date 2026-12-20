@@ -62,7 +62,7 @@ export const router = createBrowserRouter([
         children: [
             { path: '/profile', element: <Me /> },
             { path: '/my-college-experiences', element: <AllCollegeExperiences /> },
-            { path: '/my-college-experiences/:id', element: <ViewExperience /> },
+            { path: '/my-college-experiences/:id', element: <ViewExperience source="college" /> },
             { path: "/friends", element: <MyFriends /> },
 
             { path: "/inbox", element: <Inbox /> },
@@ -79,7 +79,7 @@ export const router = createBrowserRouter([
             },
             { path: '/friend/:id', element: <FriendProfile /> },
             { path: '/post-experience', element: <PostExperience /> },
-            { path: '/experience/:id', element: <ViewExperience /> },
+            { path: '/experience/:id', element: <ViewExperience source="mine" /> },
             { path: '/update-experience/:id', element: <UpdateExperience /> },
 
             //college-peoples

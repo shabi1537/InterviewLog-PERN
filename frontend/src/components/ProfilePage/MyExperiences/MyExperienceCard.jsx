@@ -12,8 +12,9 @@ export const MyExperienceCard = ({ experience, onClick }) => {
 
             <div className="flex gap-4 text-xs text-gray-600">
                 <span>Role: {experience.role}</span>
+                <span>Status: {experience.status}</span>
                 {/* <span>Difficulty: {experience.difficulty}</span> */}
             </div>
         </div>
     );
-};  
+};

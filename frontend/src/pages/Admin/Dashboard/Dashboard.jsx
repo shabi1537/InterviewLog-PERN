@@ -1,132 +1,94 @@
-import React, { useEffect, useState, useRef } from 'react'
+import React, { useState } from 'react'
 import { UserNavbar } from '../../../components/UserNavbar/UserNavbar'
-import { useGetPendingExperiencesQuery } from '../../../services/adminApi'
-import { BallTriangleLoader } from '../../../components/Loader/BallTriangleLoader'
-import { useInView } from 'react-intersection-observer'
+import { useGetPendingExperiencesQuery, useGetApprovedExperiencesQuery, useGetRejectedExperiencesQuery, useGetSinglePendingExperienceQuery, useApproveExperienceMutation, useRejectExperienceMutation } from '../../../services/adminApi'
 import { ExperienceCard } from '../../../components/AdminDashboard/PendingExpCard/ExperienceCard'
 
-const LIMIT = 2
+const TABS = ['PENDING', 'APPROVED', 'REJECTED']
+const REASONS = ['Spam', 'Fake', 'Abusive']
 
 export const Dashboard = () => {
-    const [allExperiences, setAllExperiences] = useState([])
+    const [tab, setTab] = useState('PENDING')
     const [cursor, setCursor] = useState(undefined)
-    const [activeTab, setActiveTab] = useState(1)
-    const lastCursorRef = useRef(null)
+    const [previous, setPrevious] = useState([])
+    const [selectedId, setSelectedId] = useState(null)
+    const [reason, setReason] = useState(REASONS[0])
+    const [actionError, setActionError] = useState('')
+    const args = { limit: 10, cursor }
+    const pending = useGetPendingExperiencesQuery(args, { skip: tab !== 'PENDING' })
+    const approved = useGetApprovedExperiencesQuery(args, { skip: tab !== 'APPROVED' })
+    const rejected = useGetRejectedExperiencesQuery(args, { skip: tab !== 'REJECTED' })
+    const detail = useGetSinglePendingExperienceQuery(selectedId, { skip: !selectedId || tab !== 'PENDING' })
+    const [approve, approveState] = useApproveExperienceMutation()
+    const [reject, rejectState] = useRejectExperienceMutation()
+    const list = tab === 'PENDING' ? pending : tab === 'APPROVED' ? approved : rejected
+    const experiences = list.data?.data?.experiences ?? []
+    const nextCursor = list.data?.data?.pagination?.nextCursor
+    const busy = approveState.isLoading || rejectState.isLoading
 
-    // intersection observer
-    const { ref:reference, inView } = useInView({
-        threshold: 0,
-        rootMargin: '200px',
-    })
-
-    // RTK Query
-    const {
-        data,
-        isLoading,
-        isFetching,
-        isError,
-    } = useGetPendingExperiencesQuery({
-        limit: LIMIT,
-        cursor,
-    })
-
-    // append data
-    useEffect(() => {
-        if (data?.data?.experiences?.length) {
-            setAllExperiences(prev => [
-                ...prev,
-                ...data.data.experiences,
-            ])
-        }
-    }, [data])
-
-    // trigger next page
-    useEffect(() => {
-        const nextCursor = data?.data?.pagination?.nextCursor
-
-        if (
-            inView &&
-            nextCursor &&
-            !isFetching &&
-            lastCursorRef.current !== nextCursor
-        ) {
-            lastCursorRef.current = nextCursor
-            setCursor(nextCursor)
-        }
-    }, [inView, data, isFetching])
-
-    if (isLoading && allExperiences.length === 0) {
-        return <BallTriangleLoader />
+    const changeTab = (nextTab) => {
+        setTab(nextTab)
+        setCursor(undefined)
+        setPrevious([])
+        setSelectedId(null)
+        setActionError('')
     }
 
-    return (
-        <>
-            <UserNavbar />
+    const moderate = async (action) => {
+        if (busy || !selectedId) return
+        setActionError('')
+        try {
+            if (action === 'approve') await approve(selectedId).unwrap()
+            else await reject({ id: selectedId, reason }).unwrap()
+            setSelectedId(null)
+            setCursor(undefined)
+            setPrevious([])
+        } catch (error) {
+            setActionError(error?.data?.message || 'Moderation failed. Please try again.')
+        }
+    }
 
-            <main className="min-h-screen bg-gray-50 pt-24 px-4">
-                <div className="grid grid-cols-1 w-full max-w-4xl mx-auto">
-
-                    <h1 className='text-2xl font-bold mb-6'>Dashboard</h1>
-
-                    <div className="flex justify-between items-center p-1 mb-12">
-                        <button onClick={() => setActiveTab(1)}
-                            className={`text-xl font-xl cursor-pointer ${activeTab == 1 ? 'border-b-2' : ''} border-gray-500 px-7 py-2`}>
-                            Pending
-                        </button>
-
-                        <button onClick={() => setActiveTab(2)}
-                            className={`text-xl font-xl cursor-pointer ${activeTab == 2 ? 'border-b-2' : ''} border-gray-500 px-7 py-2`}>
-                            Approved
-                        </button>
-
-                        <button onClick={() => setActiveTab(3)}
-                            className={`text-xl font-xl cursor-pointer ${activeTab == 3 ? 'border-b-2' : ''} border-gray-500 px-7 py-2`}>
-                            Rejected
-                        </button>
-
-                    </div>
-
-                    <div>
-
-                        {/* <div
-                            key={item.id}
-                            ref={isLast ? ref : null}
-                            className="text-3xl bg-amber-300 p-6 mb-100"
-                        >
-                            {item.company_name}
-                        </div> */}
-
-
-                        {allExperiences.length === 0 ? 
-                        <div className="bg-white p-6 rounded-xl shadow border">
-                            <p className="text-gray-600">
-                                No interview experiences available yet.
-                            </p>
-                        </div> : 
-                            allExperiences.map((item, idx) => {
-                            const isLast = idx === allExperiences.length - 1
-
-                            return (
-                                <ExperienceCard
-                                experience={item}
-                                key={item.id}
-                                reference={reference}
-                                isLast={isLast}
-                                />
-                            )
-                        })
-                        }    
-
-                    </div>
-
-                    {isFetching && (
-                        <p className="text-center text-2xl font-bold bg-black h-40 text-red-500">
-                            Loading more...
-                        </p>
-                    )}
-
+    return <>
+        <UserNavbar />
+        <main className="min-h-screen bg-gray-50 pt-24 px-4">
+            <div className="w-full max-w-4xl mx-auto">
+                <h1 className="text-2xl font-bold mb-6">Dashboard</h1>
+                <div className="flex gap-4 mb-8" role="tablist" aria-label="Interview moderation status">
+                    {TABS.map(item => <button key={item} type="button" role="tab" aria-selected={tab === item}
+                        onClick={() => changeTab(item)} className={`px-4 py-2 ${tab === item ? 'border-b-2 border-gray-700' : ''}`}>
+                        {item[0] + item.slice(1).toLowerCase()}
+                    </button>)}
                 </div>
-            </main>
-        </>
-    )
+                {list.isLoading || list.isFetching ? <p>Loading interviews...</p> : list.isError ?
+                    <p role="alert">Could not load interviews.</p> : experiences.length === 0 ?
+                    <p className="bg-white p-6 rounded-xl shadow">No {tab.toLowerCase()} interview experiences.</p> :
+                    <div>{experiences.map(item => <ExperienceCard key={item.id} experience={item}
+                        onClick={tab === 'PENDING' ? () => { setSelectedId(item.id); setActionError('') } : undefined} />)}</div>}
+                <div className="flex gap-4 my-6">
+                    <button type="button" disabled={previous.length === 0 || list.isFetching}
+                        onClick={() => { setCursor(previous[previous.length - 1]); setPrevious(previous.slice(0, -1)); setSelectedId(null) }}>Previous</button>
+                    <button type="button" disabled={!nextCursor || list.isFetching}
+                        onClick={() => { setPrevious([...previous, cursor]); setCursor(nextCursor); setSelectedId(null) }}>Next</button>
+                </div>
+                {selectedId && tab === 'PENDING' && <section className="bg-white p-6 rounded-xl shadow mb-8" aria-label="Pending interview detail">
+                    <button type="button" onClick={() => setSelectedId(null)}>Close</button>
+                    {detail.isLoading ? <p>Loading detail...</p> : detail.isError || !detail.data?.data ?
+                        <p role="alert">Pending interview unavailable. Refresh the list.</p> : <>
+                            <h2 className="text-xl font-semibold my-3">{detail.data.data.title}</h2>
+                            <p>{detail.data.data.company_name} · {detail.data.data.role}</p>
+                            <p>By {detail.data.data.user?.full_name} at {detail.data.data.college?.name}</p>
+                            <p className="whitespace-pre-line my-4">{detail.data.data.description}</p>
+                            <div className="flex gap-3 items-center">
+                                <button type="button" disabled={busy} onClick={() => moderate('approve')}>Approve</button>
+                                <label htmlFor="rejection-reason">Reason</label>
+                                <select id="rejection-reason" value={reason} onChange={event => setReason(event.target.value)}>
+                                    {REASONS.map(item => <option key={item} value={item}>{item}</option>)}
+                                </select>
+                                <button type="button" disabled={busy} onClick={() => moderate('reject')}>Reject</button>
+                            </div>
+                            {actionError && <p role="alert" className="text-red-600">{actionError}</p>}
+                        </>}
+                </section>}
+            </div>
+        </main>
+    </>
 }
