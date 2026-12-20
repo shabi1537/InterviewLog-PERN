@@ -11,6 +11,7 @@ import { GiCrossMark } from "react-icons/gi";
 import { GiCheckMark } from "react-icons/gi";
 import { useAcceptFriendRequestMutation, useRejectFriendRequestMutation, useUnfriendMutation, useBlockUserMutation, useCancelSentFriendRequestMutation, useSendFriendRequestMutation, useUnblockUserMutation } from '../../services/friendshipApi'
 import { FriendshipStatusBtn } from '../../components/OtherUser/FriendshipStatusBtn'
+import { useOpenChat } from '../../hooks/useOpenChat'
 
 export const UserPage = () => {
 
@@ -41,7 +42,8 @@ export const UserPage = () => {
     const [unblockUser, { isLoading: unblockLoading }] = useUnblockUserMutation()
     const [rejectFriendRequest, { isLoading: rejectLoading }] = useRejectFriendRequestMutation()
     const [unfriend, { isLoading: unfriendLoading }] = useUnfriendMutation()
-    const busy = sendRequestLoading || cancelSentRequestLoading || acceptReqLoading || rejectLoading || unfriendLoading || blockLoading || unblockLoading
+    const { openChat, openingChat } = useOpenChat()
+    const busy = sendRequestLoading || cancelSentRequestLoading || acceptReqLoading || rejectLoading || unfriendLoading || blockLoading || unblockLoading || openingChat
     const runAction = async (action) => {
         if (busy) return
         setActionError('')
@@ -69,6 +71,11 @@ export const UserPage = () => {
     const handleConfirmFriendRequest = () => runAction(() => acceptFriendRequest(userData?.data?.friendshipId))
     const handleRejectFriendRequest = () => runAction(() => rejectFriendRequest(userData?.data?.friendshipId))
     const handleUnfriend = () => runAction(() => unfriend(id))
+    const handleMessage = async () => {
+        setActionError('')
+        try { await openChat(id) }
+        catch (error) { setActionError(error?.data?.message || 'Could not open chat.') }
+    }
 
     const handleBlock = () => runAction(() => blockUser(id))
 
@@ -137,6 +144,7 @@ export const UserPage = () => {
 
                         {/* FRIENDS */}
                         {userData?.data?.connectionStatus === 'ACCEPTED' && <FriendshipStatusBtn label="Unfriend" loading={busy} handleClick={handleUnfriend} />}
+                        {userData?.data?.connectionStatus === 'ACCEPTED' && <FriendshipStatusBtn label="Message" loading={busy} handleClick={handleMessage} />}
 
 
                         <ProfileItem label="Branch" value={userData?.data?.user?.branch} />

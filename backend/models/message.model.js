@@ -24,6 +24,10 @@ class Message extends Model {
           type: DataTypes.TEXT,
           allowNull: false,
         },
+        client_message_id: {
+          type: DataTypes.UUID,
+          allowNull: true,
+        },
 
         // for future Delivery / Seen status
         status: {
@@ -48,6 +52,7 @@ class Message extends Model {
           { fields: ["conversation_id"] },
           { fields: ["sender_id"] },
           { fields: ["created_at"] },
+          { unique: true, fields: ["conversation_id", "sender_id", "client_message_id"], name: "messages_sender_client_message_unique" },
         ],
       }
     );

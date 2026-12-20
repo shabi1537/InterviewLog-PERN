@@ -1,4 +1,7 @@
 const app = require('./app.js')
+const { createServer } = require('node:http')
+const { attachChatSocket } = require('./socket/chat.socket.js')
+const { allowedOrigins } = require('./config/origins.js')
 const { connectDB, sequelize } = require('./config/db.js')
 const {env} = require('./config/env.js')
 const {logger} = require('./config/logger.js')
@@ -33,11 +36,10 @@ const startServer = async () => {
         const onListening = () => {
             logger.info(`Server running on port ${env.PORT}`);
         };
-        if (env.ISOLATED_RUNTIME_CONFIRM) {
-            app.listen(env.PORT, '127.0.0.1', onListening);
-        } else {
-            app.listen(env.PORT, onListening);
-        }
+        const httpServer = createServer(app);
+        attachChatSocket(httpServer, allowedOrigins);
+        if (env.ISOLATED_RUNTIME_CONFIRM) httpServer.listen(env.PORT, '127.0.0.1', onListening);
+        else httpServer.listen(env.PORT, onListening);
 
     } catch (error) {
         logger.error("Failed to start server");

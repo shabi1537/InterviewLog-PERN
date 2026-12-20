@@ -11,8 +11,8 @@ function runIsolatedServer({ connectDB, mode = 'development', runtime = false, d
     const events = [];
     const required = [];
     const exitCodes = [];
-    const app = {
-        use() {},
+    const app = { use() {} };
+    const httpServer = {
         listen(port, hostOrCallback, callback) {
             events.push(`listen:${port}${callback ? `:${hostOrCallback}` : ''}`);
             (callback || hostOrCallback)();
@@ -20,6 +20,13 @@ function runIsolatedServer({ connectDB, mode = 'development', runtime = false, d
     };
     const dependencies = {
         './app.js': app,
+        'node:http': { createServer(receivedApp) { assert.equal(receivedApp, app); events.push('http.create'); return httpServer; } },
+        './socket/chat.socket.js': { attachChatSocket(receivedServer, origins) {
+            assert.equal(receivedServer, httpServer);
+            assert.ok(origins.includes('http://localhost:5173'));
+            events.push('socket.attach');
+        } },
+        './config/origins.js': { allowedOrigins: ['http://localhost:5173'] },
         './config/db.js': {
             connectDB: async () => {
                 events.push('connect');
@@ -28,7 +35,7 @@ function runIsolatedServer({ connectDB, mode = 'development', runtime = false, d
             sequelize: { sync: () => events.push('sequelize.sync') },
         },
         './config/env.js': { env: {
-            NODE_ENV: mode, PORT: 5000,
+            NODE_ENV: mode, PORT: 5000, FRONTEND_URL: 'http://localhost:5173',
             ...(runtime && {
                 ISOLATED_RUNTIME_CONFIRM: 'I_AUTHORIZE_ISOLATED_RUNTIME',
                 ISOLATED_RUNTIME_DB_NAME: 'isolated_test',
@@ -52,6 +59,7 @@ function runIsolatedServer({ connectDB, mode = 'development', runtime = false, d
             return dependencies[id];
         },
         process: { exit(code) { exitCodes.push(code); } },
+        URL,
     }, { filename: 'server.js' });
 
     return { events, required, exitCodes };
@@ -66,7 +74,7 @@ test('database authentication finishes before listening', async () => {
     assert.deepEqual(result.events, ['connect']);
     finishConnection();
     await tick();
-    assert.deepEqual(result.events, ['connect', 'smtp.verify', 'listen:5000']);
+    assert.deepEqual(result.events, ['connect', 'smtp.verify', 'http.create', 'socket.attach', 'listen:5000']);
     assert.deepEqual(result.exitCodes, []);
 });
 
@@ -75,7 +83,7 @@ test('ordinary startup does not load or invoke schema synchronization', async ()
     await tick();
 
     assert.ok(!result.required.includes('./config/sync.js'));
-    assert.deepEqual(result.events, ['connect', 'smtp.verify', 'listen:5000']);
+    assert.deepEqual(result.events, ['connect', 'smtp.verify', 'http.create', 'socket.attach', 'listen:5000']);
 });
 
 test('failed authentication prevents listening and follows the failure contract', async () => {
@@ -90,7 +98,7 @@ test('development, test, and production startup never synchronize', async () => 
     for (const mode of ['development', 'test', 'production']) {
         const result = runIsolatedServer({ connectDB: async () => {}, mode });
         await tick();
-        assert.deepEqual(result.events, ['connect', 'smtp.verify', 'listen:5000'], mode);
+        assert.deepEqual(result.events, ['connect', 'smtp.verify', 'http.create', 'socket.attach', 'listen:5000'], mode);
         assert.ok(!result.required.includes('./config/sync.js'), mode);
     }
 });
@@ -98,7 +106,7 @@ test('development, test, and production startup never synchronize', async () => 
 test('isolated runtime verifies the connected target before listening', async () => {
     const result = runIsolatedServer({ connectDB: async () => {}, runtime: true });
     await tick();
-    assert.deepEqual(result.events, ['connect', 'verify:isolated_test:55432', 'smtp.verify', 'listen:5000:127.0.0.1']);
+    assert.deepEqual(result.events, ['connect', 'verify:isolated_test:55432', 'smtp.verify', 'http.create', 'socket.attach', 'listen:5000:127.0.0.1']);
     assert.ok(result.required.includes('./migrations/runner.js'));
 });
 

@@ -1,5 +1,6 @@
 const { successResponse } = require('../utils/response.utils');
 const chat = require('../services/chat.service');
+const { publishMessage } = require('../socket/chat.socket');
 
 exports.createConversation = async (req, res, next) => {
     try {
@@ -34,7 +35,9 @@ exports.getMessages = async (req, res, next) => {
 
 exports.sendMessage = async (req, res, next) => {
     try {
-        const data = await chat.sendMessageService(req.user.id, req.params.id, req.body.content);
-        return successResponse(res, 201, 'Message saved', data);
+        const result = await chat.sendMessageWithResultService(req.user.id, req.params.id,
+            req.body.content, req.body.clientMessageId);
+        if (result.created) await publishMessage(req.user.id, req.params.id, result.message);
+        return successResponse(res, result.created ? 201 : 200, 'Message saved', result.message);
     } catch (error) { next(error); }
 };

@@ -9,6 +9,7 @@ import { AsideBar } from "./SideBar/AsideBar";
 import { SidebarItem } from "./SideBar/SidebarItem";
 import { FriendsModal } from "../ProfilePage/Friends/FriendsModal";
 import { RequestsModal } from "./SideBar/RequestsModal";
+import { useGetConversationsQuery } from '../../services/chatApi';
 
 
 
@@ -21,6 +22,8 @@ export const UserNavbar = () => {
 
     const navigate = useNavigate();
     const user = useSelector(state => state.auth.user)
+    const { data: chatData } = useGetConversationsQuery()
+    const unreadCount = (chatData?.data || []).reduce((total, conversation) => total + (conversation.unread_count || 0), 0)
 
 
     return (
@@ -34,7 +37,10 @@ export const UserNavbar = () => {
                     <Buttons text="/navbar/home4.png" to="/" />
                     {user.role === 'ADMIN' && <Buttons text='/navbar/dashboard.png' to='/admin/dashboard'/>}
                     <Buttons text="/navbar/exp4.png" to="/my-college-experiences" />
-                    <Buttons text="/navbar/send1.png" to="/inbox" />
+                    <div className="relative">
+                        <Buttons text="/navbar/send1.png" to="/inbox" />
+                        {unreadCount > 0 && <span aria-label={`${unreadCount} unread messages`} className="absolute -top-2 -right-2 rounded-full bg-blue-600 text-white text-xs px-1">{unreadCount}</span>}
+                    </div>
                     <button onClick={() => setIsFriendListOpen(prev => !prev)} className='rounded-lg transition cursor-pointer hover:bg-gray-200 hover:shadow-md p-1 '>
                         <img className="h-7 w-7" src={'/navbar/friends.png'} alt="" />
                     </button>

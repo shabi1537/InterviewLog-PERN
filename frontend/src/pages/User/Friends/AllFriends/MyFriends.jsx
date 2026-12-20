@@ -2,12 +2,19 @@ import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { UserNavbar } from '../../../../components/UserNavbar/UserNavbar'
 import { useGetMyFriendsQuery, useUnfriendMutation } from '../../../../services/friendshipApi'
+import { useOpenChat } from '../../../../hooks/useOpenChat'
 
 export const MyFriends = () => {
     const { data, isLoading, error } = useGetMyFriendsQuery()
     const [unfriend, { isLoading: removing }] = useUnfriendMutation()
     const [busyId, setBusyId] = useState(null)
     const [actionError, setActionError] = useState('')
+    const { openChat, openingChat } = useOpenChat()
+    const message = async id => {
+        setActionError('')
+        try { await openChat(id) }
+        catch (error) { setActionError(error?.data?.message || 'Could not open chat') }
+    }
     const remove = async (id) => {
         setBusyId(id)
         setActionError('')
@@ -30,6 +37,7 @@ export const MyFriends = () => {
                             <img src={`/avatars/${user.avatar_key || 'default.png'}`} alt="" className="h-14 w-14 rounded-full" />
                             <span>{user.full_name}</span>
                         </Link>
+                        <button type="button" disabled={openingChat} onClick={() => message(user.id)} className="text-blue-700 disabled:opacity-50">Message</button>
                         <button type="button" disabled={removing} onClick={() => remove(user.id)} className="text-blue-700 disabled:opacity-50">
                             {busyId === user.id ? 'Removing...' : 'Unfriend'}
                         </button>

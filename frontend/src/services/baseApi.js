@@ -11,8 +11,9 @@ const clearSession = (api) => {
   api.dispatch(baseApi.util.resetApiState());
 };
 
+export const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
 const rawBaseQuery = fetchBaseQuery({
-  baseUrl: "http://localhost:5000/api",
+  baseUrl: apiBaseUrl,
   credentials: "include",
 });
 
@@ -61,6 +62,7 @@ export const baseApi = createApi({
   baseQuery: baseQueryWithReauth,
   tagTypes: ["User", "Posts", "CollegeExperiences", "MyExperiences",
     "MyFriends", "Friend", "FriendshipStatus", "SentRequests", "PendingRequests", "BlockList",
-    "MySingleExperience", "CollegePeoples", "CollegeUser", "AdminInterviews"],
+    "MySingleExperience", "CollegePeoples", "CollegeUser", "AdminInterviews",
+    "ChatConversations", "ChatMessages"],
   endpoints: () => ({}),
 });

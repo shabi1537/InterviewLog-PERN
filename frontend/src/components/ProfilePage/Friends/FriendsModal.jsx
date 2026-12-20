@@ -2,10 +2,18 @@ import React from "react";
 import { RxCross1 } from "react-icons/rx";
 import { useNavigate } from "react-router-dom";
 import { useGetMyFriendsQuery } from "../../../services/friendshipApi";
+import { useOpenChat } from '../../../hooks/useOpenChat';
 
 export const FriendsModal = ({ close }) => {
 
     const navigate = useNavigate()
+    const { openChat, openingChat } = useOpenChat()
+    const [chatError, setChatError] = React.useState('')
+    const message = async id => {
+        setChatError('')
+        try { await openChat(id); close() }
+        catch (failure) { setChatError(failure?.data?.message || 'Could not open chat') }
+    }
 
     const { data: friendsData, error, isLoading, isFetching } = useGetMyFriendsQuery(undefined, {
         refetchOnMountOrArgChange: true
@@ -49,6 +57,7 @@ export const FriendsModal = ({ close }) => {
                         {/* FRIENDS LIST */}
                         {(isLoading || isFetching) && <p>Loading friends...</p>}
                         {error && <p role="alert">Could not load friends.</p>}
+                        {chatError && <p role="alert">{chatError}</p>}
                         <div className="max-h-82 overflow-y-auto px-2">
                             {!isLoading && !error && friendsData?.data?.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center text-center gap-4 py-8">
@@ -93,10 +102,11 @@ export const FriendsModal = ({ close }) => {
 
                                     {/* RIGHT: ACTION */}
                                     <button
-                                        onClick={(e) => { e.stopPropagation(); navigate(`/user/${item.id}`); close() }}
+                                        onClick={(e) => { e.stopPropagation(); message(item.id) }}
+                                        disabled={openingChat}
                                         className="px-4 py-1.5 cursor-pointer text-sm font-medium text-white rounded-full bg-indigo-500 hover:bg-indigo-400 active:scale-95 transition"
                                     >
-                                        Profile
+                                        Message
                                     </button>
                                 </div>
                             )))}

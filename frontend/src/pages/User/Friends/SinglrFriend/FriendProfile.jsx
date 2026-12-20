@@ -2,12 +2,19 @@ import React from 'react'
 import { Link, useParams } from 'react-router-dom';
 import { UserNavbar } from '../../../../components/UserNavbar/UserNavbar';
 import { useGetFriendQuery } from '../../../../services/friendshipApi';
+import { useOpenChat } from '../../../../hooks/useOpenChat';
 
 export const FriendProfile = () => {
 
     const params = useParams()
     const { data, isLoading, error } = useGetFriendQuery(params.id)
     const friend = data?.data
+    const { openChat, openingChat } = useOpenChat()
+    const [chatError, setChatError] = React.useState('')
+    const message = async () => {
+        try { await openChat(friend.id) }
+        catch (failure) { setChatError(failure?.data?.message || 'Could not open chat') }
+    }
 
 
     return (
@@ -23,6 +30,8 @@ export const FriendProfile = () => {
                     <img className='h-36 w-36 rounded-full' src={`/avatars/${friend.avatar_key || 'default.png'}`} alt="" />
                     <div className='font-medium text-xl'>{friend.full_name}</div>
                     <Link to={`/user/${friend.id}`} className='text-blue-700'>View profile</Link>
+                    <button type="button" disabled={openingChat} onClick={message} className="text-blue-700">Message</button>
+                    {chatError && <p role="alert">{chatError}</p>}
                 </div>}
             </main>
         </>

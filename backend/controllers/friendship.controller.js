@@ -1,4 +1,5 @@
 const { successResponse } = require("../utils/response.utils");
+const publishRelationshipChange = (...ids) => require('../socket/chat.socket').publishRelationshipChange(...ids);
 
 const {
     sendFriendRequestService,
@@ -81,6 +82,7 @@ exports.unfriend = async (req, res, next) => {
         const { targetUserId } = req.body;
 
         await unfriendService(userId, targetUserId);
+        await publishRelationshipChange(userId, targetUserId);
 
         return successResponse(res, 200, "User unfriended successfully");
     } catch (error) {
@@ -151,6 +153,7 @@ exports.blockUser = async (req, res, next) => {
         const { targetUserId } = req.body;
 
         await blockUserService(userId, targetUserId);
+        await publishRelationshipChange(userId, targetUserId);
 
         return successResponse(res, 200, "User blocked");
     } catch (error) {
@@ -166,6 +169,7 @@ exports.unblockUser = async (req, res, next) => {
         const { targetUserId } = req.body;
 
         await unblockUserService(userId, targetUserId);
+        await publishRelationshipChange(userId, targetUserId);
 
         return successResponse(res, 200, "User unblocked");
     } catch (error) {

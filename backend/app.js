@@ -3,6 +3,7 @@ const app = express()
 
 const cookieParser = require('cookie-parser')
 const cors = require('cors')
+const { allowedOrigins } = require('./config/origins.js')
 
 const { errorHandler } = require('./middlewares/error.middleware.js')
 
@@ -18,7 +19,7 @@ const chatRouter = require('./routes/chat.routes.js')
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }))
 app.use(cors({
-    origin: ['http://localhost:5173', 'http://localhost:5174'],
+    origin: allowedOrigins,
     credentials: true
 }));
 app.use(cookieParser());

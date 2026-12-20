@@ -60,7 +60,7 @@ const friendshipApi = baseApi.injectEndpoints({
                 method: 'POST',
                 body: {targetUserId}
             }),
-            invalidatesTags: ['MyFriends', 'Friend', 'CollegeUser', 'CollegePeoples', 'FriendshipStatus'],
+            invalidatesTags: ['MyFriends', 'Friend', 'CollegeUser', 'CollegePeoples', 'FriendshipStatus', 'ChatConversations', 'ChatMessages'],
         }),
 
         acceptFriendRequest: builder.mutation({
@@ -93,7 +93,7 @@ const friendshipApi = baseApi.injectEndpoints({
                 method: 'POST',
                 body: {targetUserId},
             }),
-            invalidatesTags: ['MyFriends', 'Friend', 'BlockList', 'SentRequests', 'PendingRequests','CollegeUser', 'CollegePeoples', 'FriendshipStatus']
+            invalidatesTags: ['MyFriends', 'Friend', 'BlockList', 'SentRequests', 'PendingRequests','CollegeUser', 'CollegePeoples', 'FriendshipStatus', 'ChatConversations', 'ChatMessages']
         }),
 
         unblockUser: builder.mutation({
