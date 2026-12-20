@@ -1,245 +1,159 @@
-const db = require("../models");
-const { Conversation, Friendship, Message } = db;
-const { normalizeUserPair } = require("../utils/friendship.util");
-const { Sequelize, Op } = require('sequelize');
+const { Op, UniqueConstraintError } = require('sequelize');
+const { Conversation, Message, User, sequelize } = require('../models');
+const { normalizeUserPair } = require('../utils/friendship.util');
+const { hasAcceptedFriendshipService } = require('./friendship.service');
 
+const MAX_MESSAGE_LENGTH = 2000;
+const MAX_PAGE_SIZE = 50;
 
+function fail(message, statusCode) {
+    const error = new Error(message);
+    error.statusCode = statusCode;
+    throw error;
+}
+
+function pairColumns(userId, targetUserId) {
+    if (userId === targetUserId) fail('You cannot chat with yourself', 400);
+    const { user_one, user_two } = normalizeUserPair(userId, targetUserId);
+    return { user_one_id: user_one, user_two_id: user_two };
+}
+
+async function requireEligibility(userId, otherId, options = {}) {
+    if (!await hasAcceptedFriendshipService(userId, otherId, options)) {
+        fail('Chat requires an active accepted friendship', 403);
+    }
+}
+
+async function authorizedConversation(userId, conversationId, options = {}) {
+    const conversation = await Conversation.findByPk(conversationId, options);
+    if (!conversation || conversation.is_deleted ||
+        (conversation.user_one_id !== userId && conversation.user_two_id !== userId)) {
+        fail('Conversation not found', 404);
+    }
+    const otherId = conversation.user_one_id === userId ? conversation.user_two_id : conversation.user_one_id;
+    await requireEligibility(userId, otherId, options);
+    return { conversation, otherId };
+}
+
+async function viewConversation(conversation, userId) {
+    const otherId = conversation.user_one_id === userId ? conversation.user_two_id : conversation.user_one_id;
+    const other = await User.findByPk(otherId, {
+        attributes: ['id', 'full_name', 'avatar_key'],
+    });
+    return {
+        id: conversation.id,
+        other_user: other,
+        last_message_text: conversation.last_message_text,
+        last_message_at: conversation.last_message_at,
+        unread_count: conversation.user_one_id === userId ? conversation.user_one_unread : conversation.user_two_unread,
+        created_at: conversation.createdAt,
+    };
+}
 
 exports.getOrCreateConversationService = async (userId, targetUserId) => {
-
-    if (userId === targetUserId) {
-        const err = new Error("You cannot chat with yourself");
-        err.statusCode = 400;
-        throw err;
-    }
-
-    const { user_one, user_two } = normalizeUserPair(userId, targetUserId);
-
-    // 1- Ensure they are friends & not blocked
-    const relation = await Friendship.findOne({
-        where: { user_one, user_two }
-    });
-
-    if (!relation || relation.status !== "ACCEPTED") {
-        const err = new Error("You can only chat with friends");
-        err.statusCode = 403;
-        throw err;
-    }
-
-    if (relation.status === "BLOCKED") {
-        const err = new Error("Chat not allowed. User is blocked");
-        err.statusCode = 403;
-        throw err;
-    }
-
-    // 2- Try to find an existing conversation
-    let conversation = await Conversation.findOne({
-        where: {
-            user_one_id: user_one,
-            user_two_id: user_two
-        }
-    });
-
-    if (conversation) return conversation;
-
-    // 3- Prevent duplicate conversations under race conditions
+    const pair = pairColumns(userId, targetUserId);
     try {
-        conversation = await Conversation.create({
-            user_one_id: user_one,
-            user_two_id: user_two
+        return await sequelize.transaction(async (transaction) => {
+            await requireEligibility(userId, targetUserId, { transaction, lock: transaction.LOCK.UPDATE });
+            const existing = await Conversation.findOne({ where: pair, transaction });
+            if (existing) {
+                if (existing.is_deleted) await existing.update({ is_deleted: false }, { transaction });
+                return existing;
+            }
+            return Conversation.create(pair, { transaction });
         });
-
-        return conversation;
-
-    } catch (err) {
-
-        // Unique constraint hit → someone else created it simultaneously
-        if (err instanceof Sequelize.UniqueConstraintError) {
-            conversation = await Conversation.findOne({
-                where: {
-                    user_one_id: user_one,
-                    user_two_id: user_two
-                }
-            });
-
-            if (conversation) return conversation;
+    } catch (error) {
+        if (!(error instanceof UniqueConstraintError)) throw error;
+        await requireEligibility(userId, targetUserId);
+        const conversation = await Conversation.findOne({ where: pair });
+        if (conversation) {
+            if (conversation.is_deleted) await conversation.update({ is_deleted: false });
+            return conversation;
         }
-
-        throw err;
+        throw error;
     }
 };
 
-
-
-
-
-exports.sendMessageService = async (senderId, receiverId, content) => {
-
-    // 1- Validate content
-    if (!content || content.trim() === "") {
-        const err = new Error("Message cannot be empty");
-        err.statusCode = 400;
-        throw err;
-    }
-
-    // 2- Self-message prevention
-    if (senderId === receiverId) {
-        const err = new Error("You cannot message yourself");
-        err.statusCode = 400;
-        throw err;
-    }
-
-    //Normalize for relationship lookup
-    const { user_one, user_two } = normalizeUserPair(senderId, receiverId);
-
-    // 3- Friendship & block validation
-    const relation = await Friendship.findOne({
-        where: { user_one, user_two }
-    });
-
-    if (!relation || relation.status !== "ACCEPTED") {
-        const err = new Error("You can only message friends");
-        err.statusCode = 403;
-        throw err;
-    }
-
-    if (relation.status === "BLOCKED") {
-        const err = new Error("Messaging blocked");
-        err.statusCode = 403;
-        throw err;
-    }
-
-    // 4- Get or create conversation safely
-    const conversation = await getOrCreateConversationService(senderId, receiverId);
-
-    // 5- Store message
-    const message = await Message.create({
-        conversation_id: conversation.id,
-        sender_id: senderId,
-        content
-    });
-
-    return message;
+exports.getConversationService = async (userId, conversationId) => {
+    const { conversation } = await authorizedConversation(userId, conversationId);
+    return viewConversation(conversation, userId);
 };
-
-
-
-
-
-exports.getMessagesService = async (userId, targetUserId, { page = 1, limit = 20 }) => {
-
-    // 1- Self check
-    if (userId === targetUserId) {
-        const err = new Error("You cannot view messages with yourself");
-        err.statusCode = 400;
-        throw err;
-    }
-
-    // 2- Ensure valid friendship
-    const { user_one, user_two } = normalizeUserPair(userId, targetUserId);
-
-    const relation = await Friendship.findOne({
-        where: { user_one, user_two }
-    });
-
-    if (!relation || relation.status !== "ACCEPTED") {
-        const err = new Error("You can only view chat of your friends");
-        err.statusCode = 403;
-        throw err;
-    }
-
-    if (relation.status === "BLOCKED") {
-        const err = new Error("Chat access blocked");
-        err.statusCode = 403;
-        throw err;
-    }
-
-    // 3- Ensure conversation exists
-    const conversation = await getOrCreateConversationService(
-        userId,
-        targetUserId
-    );
-
-    // 4- Pagination Logic
-    const offset = (page - 1) * limit;
-
-    // 5- Fetch messages
-    const { rows: messages, count: total } = await Message.findAndCountAll({
-        where: {
-            conversation_id: conversation.id
-        },
-        order: [["created_at", "DESC"]],  // newest first for pagination efficiency
-        limit,
-        offset
-    });
-
-    return {
-        messages: messages.reverse(), // return chronologically
-        pagination: {
-            page,
-            limit,
-            total,
-            hasMore: offset + messages.length < total
-        }
-    };
-};
-
-
 
 exports.getUserConversationsService = async (userId) => {
-  const conversations = await Conversation.findAll({
-    where: {
-      [Op.or]: [
-        { user_one_id: userId },
-        { user_two_id: userId }
-      ],
-      is_deleted: false
-    },
-
-    include: [
-      {
-        model: User,
-        as: "userOne",
-        attributes: ["id", "name", "username", "profile_image"]
-      },
-      {
-        model: User,
-        as: "userTwo",
-        attributes: ["id", "name", "username", "profile_image"]
-      }
-    ],
-
-    order: [["last_message_at", "DESC"]],
-  });
-
-  // Transform result → UI Friendly format
-  return conversations.map(conv => {
-    const isUserOne = conv.user_one_id === userId;
-
-    const otherUser = isUserOne ? conv.userTwo : conv.userOne;
-    const unread = isUserOne
-      ? conv.user_one_unread
-      : conv.user_two_unread;
-
-    return {
-      conversation_id: conv.id,
-
-      other_user: {
-        id: otherUser?.id,
-        name: otherUser?.name,
-        username: otherUser?.username,
-        profile_image: otherUser?.profile_image
-      },
-
-      last_message: conv.last_message_text,
-      last_message_at: conv.last_message_at,
-
-      unread_count: unread,
-
-      created_at: conv.createdAt,
-      updated_at: conv.updatedAt
-    };
-  });
+    const conversations = await Conversation.findAll({
+        where: { is_deleted: false, [Op.or]: [{ user_one_id: userId }, { user_two_id: userId }] },
+        order: [['last_message_at', 'DESC NULLS LAST'], ['createdAt', 'DESC'], ['id', 'DESC']],
+    });
+    const eligible = [];
+    for (const conversation of conversations) {
+        const otherId = conversation.user_one_id === userId ? conversation.user_two_id : conversation.user_one_id;
+        if (await hasAcceptedFriendshipService(userId, otherId)) {
+            eligible.push(await viewConversation(conversation, userId));
+        }
+    }
+    return eligible;
 };
 
-module.exports = getUserConversationsService;
+exports.getMessagesService = async (userId, conversationId, { page = 1, limit = 20 } = {}) => {
+    await authorizedConversation(userId, conversationId);
+    if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || limit > MAX_PAGE_SIZE) {
+        fail('Invalid pagination', 400);
+    }
+    const offset = (page - 1) * limit;
+    const { rows, count } = await Message.findAndCountAll({
+        where: { conversation_id: conversationId, is_deleted: false },
+        attributes: ['id', 'conversation_id', 'sender_id', 'content', 'status', 'createdAt'],
+        order: [['createdAt', 'DESC'], ['id', 'DESC']],
+        limit, offset,
+    });
+    return { messages: rows.reverse(), pagination: { page, limit, total: count, hasMore: offset + rows.length < count } };
+};
+
+exports.sendMessageService = async (senderId, conversationId, content) => {
+    if (typeof content !== 'string' || !content.trim()) fail('Message cannot be empty', 400);
+    const cleanContent = content.trim();
+    if (cleanContent.length > MAX_MESSAGE_LENGTH) fail('Message is too long', 400);
+    return sequelize.transaction(async (transaction) => {
+        const { conversation, otherId } = await authorizedConversation(senderId, conversationId, {
+            transaction, lock: transaction.LOCK.UPDATE,
+        });
+        const message = await Message.create({
+            conversation_id: conversation.id, sender_id: senderId,
+            content: cleanContent, status: 'SENT',
+        }, { transaction });
+        await conversation.update({
+            last_message_text: cleanContent, last_message_at: message.createdAt,
+        }, { transaction });
+        const unreadField = conversation.user_one_id === otherId ? 'user_one_unread' : 'user_two_unread';
+        await Conversation.increment({ [unreadField]: 1 }, { where: { id: conversation.id }, transaction });
+        return message;
+    });
+};
+
+exports.markDeliveredService = async (recipientId, messageId) => {
+    const message = await Message.findByPk(messageId);
+    if (!message) fail('Message not found', 404);
+    const { otherId } = await authorizedConversation(recipientId, message.conversation_id);
+    if (message.sender_id !== otherId) fail('Only the recipient can acknowledge delivery', 403);
+    const [changed] = await Message.update({ status: 'DELIVERED' }, {
+        where: { id: messageId, sender_id: otherId, status: 'SENT', is_deleted: false },
+    });
+    return changed > 0;
+};
+
+exports.markSeenService = async (recipientId, conversationId) => sequelize.transaction(async (transaction) => {
+    const { conversation, otherId } = await authorizedConversation(recipientId, conversationId, {
+        transaction, lock: transaction.LOCK.UPDATE,
+    });
+    await Message.update({ status: 'SEEN' }, {
+        where: { conversation_id: conversation.id, sender_id: otherId,
+            status: { [Op.in]: ['SENT', 'DELIVERED'] }, is_deleted: false },
+        transaction,
+    });
+    const unreadField = conversation.user_one_id === recipientId ? 'user_one_unread' : 'user_two_unread';
+    await Conversation.update({ [unreadField]: 0 }, { where: { id: conversation.id }, transaction });
+    return true;
+});
+
+exports.authorizedConversation = authorizedConversation;
+exports.MAX_MESSAGE_LENGTH = MAX_MESSAGE_LENGTH;

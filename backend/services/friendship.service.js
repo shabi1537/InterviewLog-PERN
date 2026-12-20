@@ -560,12 +560,12 @@ exports.getFriendshipStatusService = async (userId, otherUserId) => {
 }
 
 // Reusable eligibility check for future HTTP and socket chat authorization.
-exports.hasAcceptedFriendshipService = async (userId, otherUserId) => {
+exports.hasAcceptedFriendshipService = async (userId, otherUserId, options = {}) => {
     if (!userId || !otherUserId || userId === otherUserId) return false;
     const { user_one, user_two } = normalizeUserPair(userId, otherUserId);
     const [friendship, activeUsers] = await Promise.all([
-        Friendship.findOne({ where: { user_one, user_two, status: 'ACCEPTED' } }),
-        User.count({ where: { id: [userId, otherUserId], is_active: true } }),
+        Friendship.findOne({ where: { user_one, user_two, status: 'ACCEPTED' }, transaction: options.transaction, lock: options.lock }),
+        User.count({ where: { id: [userId, otherUserId], is_active: true }, transaction: options.transaction }),
     ]);
     return Boolean(friendship) && activeUsers === 2;
 };

@@ -13,6 +13,7 @@ const userRouter = require('./routes/user.routes.js')
 const passwordResetRouter = require('./routes/passwordReset.routes')
 const collegeUsersRouter = require('./routes/collegeUsers.routes.js')
 const friendsRouter = require('./routes/friendship.routes.js')
+const chatRouter = require('./routes/chat.routes.js')
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }))
@@ -28,6 +29,7 @@ app.use('/api/user', userRouter)
 app.use('/api/password-reset', passwordResetRouter)
 app.use('/api/college-people', collegeUsersRouter)
 app.use('/api/friends', friendsRouter)
+app.use('/api/chat', chatRouter)
 app.use('/api/admin', adminRouter)
 
 app.use(errorHandler);
