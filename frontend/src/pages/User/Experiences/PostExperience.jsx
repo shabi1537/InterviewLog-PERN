@@ -9,6 +9,7 @@ export const PostExperience = () => {
 
     const [postInterviewExperience, { isLoading }] = usePostInterviewExperienceMutation()
     const [submissionError, setSubmissionError] = useState('')
+    const [resume, setResume] = useState(null)
 
     const [formData, setFormData] = useState({
         title: "",
@@ -25,12 +26,30 @@ export const PostExperience = () => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
+    const handleResumeChange = (event) => {
+        const file = event.target.files?.[0]
+        if (!file) return
+        if (!/\.pdf$/i.test(file.name) || file.type !== 'application/pdf' || file.size === 0 || file.size > 5 * 1024 * 1024) {
+            setSubmissionError('Choose a PDF resume no larger than 5 MB.')
+            setResume(null)
+            event.target.value = ''
+            return
+        }
+        setSubmissionError('')
+        setResume(file)
+    }
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (isLoading) return
         setSubmissionError('')
         try {
-            const response = await postInterviewExperience(formData).unwrap()
+            const payload = resume ? new FormData() : formData
+            if (resume) {
+                Object.entries(formData).forEach(([key, value]) => payload.append(key, value))
+                payload.append('resume', resume)
+            }
+            const response = await postInterviewExperience(payload).unwrap()
             navigate(`/experience/${response.data.id}`)
         } catch (err) {
             setSubmissionError(err?.data?.errors?.[0] || err?.data?.message || 'Could not post experience. Please try again.')
@@ -189,6 +208,18 @@ export const PostExperience = () => {
                         </div>
 
                         {/* Submit */}
+                        <section className="rounded-xl border border-gray-200 p-4 space-y-2">
+                            <label htmlFor="interview-resume" className="block text-sm font-medium">Upload resume <span className="text-gray-500">(optional)</span></label>
+                            <p className="text-xs text-gray-500">PDF only, up to 5 MB.</p>
+                            <input id="interview-resume" type="file" accept=".pdf,application/pdf" onChange={handleResumeChange}
+                                className="block w-full text-sm" />
+                            {resume && <div className="flex items-center gap-3 text-sm">
+                                <span>{resume.name} ({(resume.size / 1024).toFixed(0)} KB)</span>
+                                <button type="button" onClick={() => { setResume(null); document.getElementById('interview-resume').value = '' }}
+                                    className="text-red-600">Remove</button>
+                            </div>}
+                            <p className="text-xs text-gray-500">Your resume is available to you, moderators, and students at your college after approval. Remove unnecessary personal information before sharing.</p>
+                        </section>
                         {submissionError && <p role="alert" className="text-red-600">{submissionError}</p>}
                         <div className="flex justify-end">
                             <button
@@ -196,7 +227,7 @@ export const PostExperience = () => {
                                 disabled={isLoading}
                                 className="px-6 py-2 bg-blue-500 text-white font-medium rounded-xl hover:bg-blue-400 disabled:opacity-50"
                             >
-                                {isLoading ? "Posting..." : "Post Experience"}
+                                {isLoading ? "Uploading and posting..." : "Post Experience"}
                             </button>
                         </div>
 

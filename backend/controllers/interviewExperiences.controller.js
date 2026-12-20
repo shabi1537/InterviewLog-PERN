@@ -6,7 +6,8 @@ const {
     deleteInterviewExperienceService,
     updateInterviewExperienceService,
     getMyCollegeInterviewExperiencesService,
-    getSingleCollegeInterviewExperienceService } = require('../services/interviewExperiences.service')
+    getSingleCollegeInterviewExperienceService,
+    getResumeAccessService } = require('../services/interviewExperiences.service')
 
 
 
@@ -50,7 +51,7 @@ exports.createInterviewExperience = async (req, res, next) => {
 
         const userId = req.user.id
 
-        const experience = await createInterviewExperienceService(userId, req.body)
+        const experience = await createInterviewExperienceService(userId, req.body, req.file)
 
         return successResponse(res, 201, 'Interview experience posted', experience)
 
@@ -86,7 +87,7 @@ exports.updateInterviewExperience = async (req, res, next) => {
         const userId = req.user.id
         const {id} = req.params
 
-        const updatedExperience = await updateInterviewExperienceService(id, userId, req.body)
+        const updatedExperience = await updateInterviewExperienceService(id, userId, req.body, req.file)
 
         return successResponse(res, 200, 'Interview experience updated', updatedExperience)
     } catch (error) {
@@ -126,3 +127,18 @@ exports.getSingleCollegeInterviewExperience = async (req, res, next) => {
         next(error);
     }
 };
+
+const resumeAccess = (scope) => async (req, res, next) => {
+    try {
+        const url = await getResumeAccessService(req.params.id, req.user, scope, req.query.download === '1');
+        res.set('Cache-Control', 'private, no-store');
+        res.set('Referrer-Policy', 'no-referrer');
+        return res.redirect(302, url);
+    } catch (error) {
+        next(error);
+    }
+};
+
+exports.getOwnerResume = resumeAccess('owner');
+exports.getCollegeResume = resumeAccess('college');
+exports.getAdminPendingResume = resumeAccess('adminPending');

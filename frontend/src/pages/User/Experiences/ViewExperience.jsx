@@ -3,6 +3,7 @@ import { UserNavbar } from '../../../components/UserNavbar/UserNavbar';
 import { useDeleteInterviewExperienceMutation, useGetMySingleExperienceQuery, useGetSingleExperienceOfCollegeQuery } from '../../../services/experienceApi';
 import { useNavigate, useParams } from 'react-router-dom';
 import { UpdateExperienceLoader } from '../../../components/Loader/UpdateExperienceLoader';
+import { FiFileText } from 'react-icons/fi';
 
 
 
@@ -20,6 +21,7 @@ export const ViewExperience = ({ source = 'mine' }) => {
     const experience = isCollege ? collegeResponse?.data : ownerResponse?.data?.experience
     const isLoading = isCollege ? collegeLoading : ownerLoading
     const experienceError = isCollege ? collegeError : ownerError
+    const resumePath = `http://localhost:5000/api/interview-experiences/${isCollege ? 'college/' : ''}${encodeURIComponent(id)}/resume`
 
 
 
@@ -117,6 +119,14 @@ export const ViewExperience = ({ source = 'mine' }) => {
                                 <h3 className="text-lg font-semibold mb-2 text-gray-700">Experience Details</h3>
                                 <p className="text-gray-700 whitespace-pre-line">{experience.description}</p>
                             </div>
+                            {experience.resume_filename && <section className="rounded-xl border border-gray-200 p-4">
+                                <h3 className="font-semibold flex items-center gap-2"><FiFileText aria-hidden="true" /> Resume</h3>
+                                <p className="text-sm text-gray-600 mt-1">{experience.resume_filename}</p>
+                                <div className="flex gap-4 mt-3 text-sm text-blue-600">
+                                    <a href={resumePath} target="_blank" rel="noopener noreferrer">View Resume</a>
+                                    <a href={`${resumePath}?download=1`}>Download Resume</a>
+                                </div>
+                            </section>}
                         </div>
 
                         {actionError && <p role="alert" className="px-6 pt-4 text-red-600">{actionError}</p>}

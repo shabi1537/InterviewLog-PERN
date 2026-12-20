@@ -9,6 +9,8 @@ export const UpdateExperience = () => {
 
     //states
     const [actionError, setActionError] = useState('')
+    const [resume, setResume] = useState(null)
+    const [removeResume, setRemoveResume] = useState(false)
     const [formData, setFormData] = useState({
         title: "",
         company_name: "",
@@ -36,12 +38,31 @@ export const UpdateExperience = () => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
+    const handleResumeChange = (event) => {
+        const file = event.target.files?.[0]
+        if (!file) return
+        if (!/\.pdf$/i.test(file.name) || file.type !== 'application/pdf' || file.size === 0 || file.size > 5 * 1024 * 1024) {
+            setActionError('Choose a PDF resume no larger than 5 MB.')
+            setResume(null)
+            event.target.value = ''
+            return
+        }
+        setActionError('')
+        setResume(file)
+        setRemoveResume(false)
+    }
+
     const handleSubmit = async (e) => {
         e.preventDefault();
         if (loadingUpdateExp || loadingDeleteExp) return
         setActionError('')
         try {
-            await updateInterviewExperience({ id, formData }).unwrap()
+            const payload = resume ? new FormData() : { ...formData, ...(removeResume && { remove_resume: true }) }
+            if (resume) {
+                Object.entries(formData).forEach(([key, value]) => payload.append(key, value))
+                payload.append('resume', resume)
+            }
+            await updateInterviewExperience({ id, formData: payload }).unwrap()
             navigate(`/experience/${id}`)
         } catch (err) {
             setActionError(err?.data?.errors?.[0] || err?.data?.message || 'Could not update experience.')
@@ -229,6 +250,23 @@ export const UpdateExperience = () => {
                             </div>
 
                             {/* Submit */}
+                            <section className="rounded-xl border border-gray-200 p-4 space-y-2">
+                                <label htmlFor="update-resume" className="block text-sm font-medium">Interview resume <span className="text-gray-500">(optional)</span></label>
+                                {response?.data?.experience?.resume_filename && !removeResume &&
+                                    <p className="text-sm">Current: {response.data.experience.resume_filename}</p>}
+                                {removeResume && <p className="text-sm text-red-600">Current resume will be removed after you save.</p>}
+                                <p className="text-xs text-gray-500">Choose a PDF up to 5 MB to replace it.</p>
+                                <input id="update-resume" type="file" accept=".pdf,application/pdf" onChange={handleResumeChange}
+                                    className="block w-full text-sm" />
+                                {resume && <p className="text-sm">Selected: {resume.name} ({(resume.size / 1024).toFixed(0)} KB)</p>}
+                                <div className="flex gap-4 text-sm">
+                                    {resume && <button type="button" onClick={() => { setResume(null); document.getElementById('update-resume').value = '' }}
+                                        className="text-red-600">Clear selection</button>}
+                                    {response?.data?.experience?.resume_filename && <button type="button" onClick={() => { setResume(null); setRemoveResume(!removeResume); document.getElementById('update-resume').value = '' }}
+                                        className="text-blue-600">{removeResume ? 'Keep current resume' : 'Remove current resume'}</button>}
+                                </div>
+                                <p className="text-xs text-gray-500">You, moderators, and students at your college after approval can access the resume. Remove unnecessary personal information before sharing.</p>
+                            </section>
                             {actionError && <p role="alert" className="text-red-600">{actionError}</p>}
                             <div className="flex justify-end gap-5">
                                 <button

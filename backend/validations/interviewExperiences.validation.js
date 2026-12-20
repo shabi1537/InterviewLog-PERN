@@ -48,6 +48,6 @@ exports.updateExperienceSchema = Joi.object({
     interview_date: Joi.date().optional(),
 
     description: Joi.string().min(10).optional(),
-})
-.min(1); //  At least one field must be sent
+    remove_resume: Joi.boolean().optional(),
+}); // The service also accepts a file-only multipart update.
 

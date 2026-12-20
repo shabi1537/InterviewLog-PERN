@@ -18,7 +18,7 @@ vi.mock('../../../components/Loader/UpdateExperienceLoader', () => ({ UpdateExpe
 const experience = {
     id: 'synthetic-id', title: 'Synthetic interview', company_name: 'Synthetic Company',
     role: 'Engineer', difficulty: 'medium', job_type: 'oncampus(internship)',
-    interview_date: '2026-01-01', description: 'Synthetic description',
+    interview_date: '2026-01-01', description: 'Synthetic description', resume_filename: 'synthetic.pdf',
 }
 
 beforeEach(() => {
@@ -35,6 +35,7 @@ describe('interview workflow pages', () => {
         </Routes></MemoryRouter>)
         expect(screen.getByText('Synthetic interview')).toBeTruthy()
         expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
+        expect(screen.getByRole('link', { name: 'View Resume' }).getAttribute('href')).toContain('/college/synthetic-id/resume')
         expect(useGetMySingleExperienceQuery).toHaveBeenCalledWith('synthetic-id', { skip: true })
         expect(useGetSingleExperienceOfCollegeQuery).toHaveBeenCalledWith('synthetic-id', { skip: false })
     })
@@ -55,5 +56,20 @@ describe('interview workflow pages', () => {
         fireEvent.submit(form)
         await waitFor(() => expect(post).toHaveBeenCalled())
         await waitFor(() => expect(screen.getByText('Owner detail destination')).toBeTruthy())
+    })
+
+    it('submits a selected PDF as multipart data', async () => {
+        const post = vi.fn().mockReturnValue({ unwrap: async () => ({ data: { id: 'synthetic-id' } }) })
+        usePostInterviewExperienceMutation.mockReturnValue([post, { isLoading: false }])
+        render(<MemoryRouter initialEntries={['/post']}><Routes>
+            <Route path="/post" element={<PostExperience />} />
+            <Route path="/experience/:id" element={<div>Owner detail destination</div>} />
+        </Routes></MemoryRouter>)
+        const file = new File(['%PDF-1.4\n%%EOF'], 'resume.pdf', { type: 'application/pdf' })
+        fireEvent.change(screen.getByLabelText(/Upload resume/), { target: { files: [file] } })
+        fireEvent.submit(screen.getByRole('button', { name: 'Post Experience' }).closest('form'))
+        await waitFor(() => expect(post).toHaveBeenCalled())
+        expect(post.mock.calls[0][0]).toBeInstanceOf(FormData)
+        expect(post.mock.calls[0][0].get('resume').name).toBe('resume.pdf')
     })
 })

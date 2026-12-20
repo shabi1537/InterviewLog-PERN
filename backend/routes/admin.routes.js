@@ -6,6 +6,7 @@ const { adminMiddleware } = require('../middlewares/admin.middleware')
 const { validateInterviewId } = require('../middlewares/interviewId.middleware')
 const { validate } = require('../middlewares/validate.middleware')
 const { rejectExperienceSchema } = require('../validations/adminInterview.validation')
+const { getAdminPendingResume } = require('../controllers/interviewExperiences.controller')
 const { getPendingExperiences,
     getApprovedExperiences,
     getRejectedExperiences,
@@ -23,6 +24,7 @@ adminRouter.get('/interviews/pending', getPendingExperiences)
 adminRouter.get('/interviews/approved', getApprovedExperiences)
 adminRouter.get('/interviews/rejected', getRejectedExperiences)
 adminRouter.get('/interviews/pending/:id', getSinglePendingExperience)
+adminRouter.get('/interviews/pending/:id/resume', getAdminPendingResume)
 
 // PATCH approve an experience
 adminRouter.patch('/interviews/:id/approve', approveExperience)

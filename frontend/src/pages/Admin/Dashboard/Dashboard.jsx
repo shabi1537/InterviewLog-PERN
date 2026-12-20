@@ -77,6 +77,17 @@ export const Dashboard = () => {
                             <p>{detail.data.data.company_name} · {detail.data.data.role}</p>
                             <p>By {detail.data.data.user?.full_name} at {detail.data.data.college?.name}</p>
                             <p className="whitespace-pre-line my-4">{detail.data.data.description}</p>
+                            {detail.data.data.resume_filename && <div className="mb-4">
+                                <p>Resume: {detail.data.data.resume_filename}</p>
+                                <a className="text-blue-600" target="_blank" rel="noopener noreferrer"
+                                    href={`http://localhost:5000/api/admin/interviews/pending/${encodeURIComponent(selectedId)}/resume`}>
+                                    View Resume
+                                </a>
+                                <a className="text-blue-600 ml-4"
+                                    href={`http://localhost:5000/api/admin/interviews/pending/${encodeURIComponent(selectedId)}/resume?download=1`}>
+                                    Download Resume
+                                </a>
+                            </div>}
                             <div className="flex gap-3 items-center">
                                 <button type="button" disabled={busy} onClick={() => moderate('approve')}>Approve</button>
                                 <label htmlFor="rejection-reason">Reason</label>

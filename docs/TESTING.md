@@ -29,3 +29,5 @@ ADM-01 adds `backend/tests/adminUsers.test.js` to the default offline backend te
 # EXP-02 interview workflow
 
 The interview workflow has focused offline checks in `backend/tests/experienceAccess.test.js` and `frontend/src/pages/User/Experiences/experienceWorkflow.test.jsx`. Its opt-in real HTTP check is `backend/tests/integration/experienceWorkflow.live.cjs`; see [INTERVIEW_WORKFLOW.md](INTERVIEW_WORKFLOW.md) for the exact isolated target guard and fixture scope. It is excluded from normal `npm.cmd test`.
+
+RES-01 adds `backend/tests/resumeAttachment.test.js` and a new forward-only migration. See [INTERVIEW_RESUMES.md](INTERVIEW_RESUMES.md) for focused commands, the opt-in synthetic Cloudinary check, protected delivery, and the pending isolated PostgreSQL migration verification.

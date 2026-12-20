@@ -56,6 +56,18 @@ class Interview extends Model {
                     type: DataTypes.TEXT,
                     allowNull: false,
                 },
+                resume_public_id: {
+                    type: DataTypes.TEXT,
+                    allowNull: true,
+                },
+                resume_filename: {
+                    type: DataTypes.STRING(255),
+                    allowNull: true,
+                },
+                resume_size_bytes: {
+                    type: DataTypes.INTEGER,
+                    allowNull: true,
+                },
                 user_id: {
                     type: DataTypes.UUID,
                     allowNull: false,
