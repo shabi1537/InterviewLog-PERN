@@ -9,7 +9,7 @@ export const AccountCreationVerifyEmail = () => {
 
   const token = searchParams.get("token");
 
-  const [status, setStatus] = useState("loading"); // loading | success | error
+  const [status, setStatus] = useState(token ? "loading" : "error"); // loading | success | error
   const [message, setMessage] = useState("Verifying your email...");
   const [seconds, setSeconds] = useState(5);
 
@@ -18,19 +18,26 @@ export const AccountCreationVerifyEmail = () => {
 
   // Update status and message based on query
   useEffect(() => {
+    if (!token) {
+      setStatus("error");
+      setMessage("Verification link is missing a token.");
+      return;
+    }
     if (isLoading) {
       setStatus("loading");
       setMessage("Verifying your email...");
     } else if (error) {
       setStatus("error");
       setMessage(
-        error?.data?.message || "Verification failed. Invalid or expired link."
+        error?.status === "FETCH_ERROR"
+          ? "Cannot reach the backend. Start the API server, then reopen this link before it expires."
+          : error?.data?.message || "Verification failed. Invalid or expired link."
       );
     } else if (data) {
       setStatus("success");
       setMessage("Email verified successfully!");
     }
-  }, [isLoading, error, data]);
+  }, [token, isLoading, error, data]);
 
   // Countdown & redirect
   useEffect(() => {
@@ -133,12 +140,10 @@ export const AccountCreationVerifyEmail = () => {
 
         {/* ERROR ACTION */}
         {status === "error" && (
-          <button
-            onClick={() => navigate("/login")}
-            className="mt-4 text-sm text-blue-500 hover:underline"
-          >
-            Go to Login
-          </button>
+          <div className="mt-4 flex justify-center gap-4 text-sm text-blue-500">
+            <button onClick={() => navigate("/verification-link-sent")} className="hover:underline">Resend verification</button>
+            <button onClick={() => navigate("/login")} className="hover:underline">Go to Login</button>
+          </div>
         )}
       </div>
     </main>

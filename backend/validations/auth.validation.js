@@ -82,6 +82,10 @@ exports.signupSchema = Joi.object({
 
 
 //Login validation schema
+exports.resendEmailSchema = Joi.object({
+    email: Joi.string().email({ tlds: { allow: false } }).required(),
+});
+
 exports.loginSchema = Joi.object({
     email: Joi.string()
         .email({ tlds: { allow: false } })

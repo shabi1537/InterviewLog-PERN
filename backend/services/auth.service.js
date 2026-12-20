@@ -10,83 +10,27 @@ const { generateAccessToken, generateRefreshToken, verifyRefreshToken } = requir
 const { sendEmail } = require("../utils/email.util");
 const { verificationEmailTemplate, resetPasswordEmailTemplate } = require("../utils/emailTemplates");
 
+const sendVerificationEmail = async (email, token) => {
+    try {
+        await sendEmail({
+            to: email,
+            subject: 'Verify your email address',
+            html: verificationEmailTemplate(`${env.FRONTEND_URL.replace(/\/$/, '')}/verify-email?token=${encodeURIComponent(token)}`),
+        });
+    } catch {
+        const err = new Error('Verification email could not be sent. Please request another link after one minute.');
+        err.errorCode = 'EMAIL_DELIVERY_FAILED';
+        err.statusCode = 503;
+        throw err;
+    }
+};
+
 
 //Services
 
 
-// exports.signupService = async (userData) => {
-
-//     const email = userData.email.toLowerCase();
-
-//     const transaction = await db.sequelize.transaction();
-
-//     try {
-//         // 1- Checking if user already exists
-//         const existingUser = await User.findOne({
-//             where: { email },
-//             transaction
-//         });
-
-//         if (existingUser) {
-//             const err = new Error("Account already exists. Please log in.");
-//             err.errorCode = 'USER_EXIST';
-//             err.statusCode = 400;
-//             throw err;
-//         }
-
-//         // 2- Remove old pending verification (if any)
-//         await EmailVerification.destroy({
-//             where: { email },
-//             transaction
-//         });
-
-//         // 3- Generate secure token
-//         const token = crypto.randomBytes(32).toString("hex");
-
-//         // 4- Hash password
-//         const hashedPassword = await hashPassword(userData.password);
-
-//         // 5- Set expiry (15 minutes)
-//         const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-
-//         // 6- Store verification data
-//         await EmailVerification.create({
-//             email,
-//             token,
-//             expires_at: expiresAt,
-//             full_name: userData.full_name,
-//             password: hashedPassword,
-//             branch: userData.branch,
-//             stream: userData.stream,
-//             start_date: userData.start_date,
-//             end_date: userData.end_date,
-//             college_name: userData.college_name,
-//             avatar_key: userData.avatar_key
-//         }, { transaction });
-
-//         await transaction.commit();
-
-//         // 7- Email sending (outside transaction)
-//         const verifyLink = `http://localhost:5173/verify-email?token=${token}`;
-
-//         await sendEmail({
-//             to: email,
-//             subject: "Verify your email address",
-//             html: verificationEmailTemplate(verifyLink),
-//         });
-
-//         return true;
-
-//     } catch (error) {
-//         await transaction.rollback();
-//         throw error;
-//     }
-// };
-
-
-
 exports.signupService = async (userData) => {
-    const email = userData.email.toLowerCase();
+    const email = userData.email.trim().toLowerCase();
     const transaction = await db.sequelize.transaction();
 
     try {
@@ -102,40 +46,37 @@ exports.signupService = async (userData) => {
             throw err;
         }
 
-        let college = await College.findOne({
-            where: { name: userData.college_name },
-            transaction
-        });
-
-        if (!college) {
-            college = await College.create(
-                { name: userData.college_name },
-                { transaction }
-            );
+        const pending = await EmailVerification.findOne({ where: { email }, transaction });
+        if (pending) {
+            const err = new Error('Verification is pending. Please request a new link.');
+            err.errorCode = 'VERIFICATION_PENDING';
+            err.statusCode = 409;
+            throw err;
         }
 
-        //  HASH PASSWORD HERE
         const hashedPassword = await hashPassword(userData.password);
-
-        await User.create({
+        const token = crypto.randomBytes(32).toString('hex');
+        const digest = crypto.createHash('sha256').update(token).digest('hex');
+        await EmailVerification.create({
             full_name: userData.full_name,
             email,
-            password: hashedPassword, // hashed
+            password: hashedPassword,
             branch: userData.branch,
             stream: userData.stream,
             start_date: userData.start_date,
             end_date: userData.end_date,
-            college_id: college.id,
-            role: "USER",
-            avatar_type: "PRESET",
+            college_name: userData.college_name.trim(),
             avatar_key: userData.avatar_key,
+            token: digest,
+            expires_at: new Date(Date.now() + 15 * 60 * 1000),
         }, { transaction });
 
         await transaction.commit();
+        await sendVerificationEmail(email, token);
         return true;
 
     } catch (error) {
-        await transaction.rollback();
+        if (!transaction.finished) await transaction.rollback();
         throw error;
     }
 };
@@ -154,13 +95,15 @@ exports.verifyEmailService = async (token) => {
         throw err;
     }
 
+    const digest = crypto.createHash('sha256').update(token).digest('hex');
     const transaction = await db.sequelize.transaction();
 
     try {
         // 1- Find verification record
         const verification = await EmailVerification.findOne({
-            where: { token },
-            transaction
+            where: { token: digest },
+            transaction,
+            lock: transaction.LOCK.UPDATE,
         });
 
         if (!verification) {
@@ -172,7 +115,6 @@ exports.verifyEmailService = async (token) => {
 
         // 2- Check expiry
         if (verification.expires_at < new Date()) {
-            await verification.destroy({ transaction });
             const err = new Error("Verification link has expired");
             err.errorCode = 'VERIFICATION_LINK_EXPIRED';
             err.statusCode = 400;
@@ -186,7 +128,6 @@ exports.verifyEmailService = async (token) => {
         });
 
         if (existingUser) {
-            await verification.destroy({ transaction });
             const err = new Error("Account already verified. Please login.");
             err.errorCode = 'USER_EXIST';
             err.statusCode = 400;
@@ -236,11 +177,25 @@ exports.verifyEmailService = async (token) => {
 
 
 
-/*todo
-exports.resendEmailService = async () => {
+exports.resendEmailService = async (address) => {
+    const email = address.trim().toLowerCase();
+    const pending = await EmailVerification.findOne({ where: { email } });
+    if (!pending || await User.findOne({ where: { email } })) return;
 
-
-}*/
+    const token = crypto.randomBytes(32).toString('hex');
+    const digest = crypto.createHash('sha256').update(token).digest('hex');
+    const [changed] = await EmailVerification.update(
+        { token: digest, expires_at: new Date(Date.now() + 15 * 60 * 1000) },
+        { where: { id: pending.id, updatedAt: { [Op.lt]: new Date(Date.now() - 60 * 1000) } } }
+    );
+    if (!changed) return;
+    try {
+        await sendVerificationEmail(email, token);
+    } catch (error) {
+        // Keep the public resend response identical for pending and unknown accounts.
+        if (error.errorCode !== 'EMAIL_DELIVERY_FAILED') throw error;
+    }
+};
 
 
 exports.loginService = async (credentials) => {

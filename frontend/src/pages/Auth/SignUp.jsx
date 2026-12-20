@@ -11,7 +11,6 @@ import {
 import { useSignupMutation } from "../../services/authApi";
 import { StyledSelect } from "../../components/Signup/StyledSelect";
 import { GuestNavbar } from "../../components/Navbar/GuestNavbar/GuestNavbar";
-import { SignupLoginPageLoader } from "../../components/Loader/SignupLoginPageLoader";
 
 // Preset avatars
 const presetAvatars = [
@@ -41,7 +40,8 @@ export const SignUp = () => {
     avatarKey: "", 
   });
 
-  const [signup, { isLoading, error, data }] = useSignupMutation()
+  const [signup, { isLoading }] = useSignupMutation()
+  const [submitError, setSubmitError] = useState("")
   const navigate = useNavigate()
 
   const handleChange = (e) => {
@@ -56,6 +56,8 @@ export const SignUp = () => {
   const handleSubmit = async (e) => {
 
     e.preventDefault();
+    if (isLoading) return;
+    setSubmitError("");
 
     // 1. Validate passwords
     if (form.password !== form.confirmPassword) {
@@ -84,23 +86,16 @@ export const SignUp = () => {
       await signup(payload).unwrap(); // unwrap throws error if failed
 
       // 3. Success -> show message and redirect to login page
-      navigate("/verification-link-sent");
+      navigate("/verification-link-sent", { state: { email: form.email.trim().toLowerCase() } });
     } 
     catch (err) {
       // 4. Handle backend errors
-      if (err?.data?.message) {
-        alert(err.data.message);
-        console.warn('Signup failed', err?.status)
-      } else {
-        console.warn('Signup failed', err?.status)
-      }
+      setSubmitError(err?.data?.message || "Signup failed. Please try again.");
     }
   };
 
 
-  if(isLoading){
-    return <SignupLoginPageLoader/>
-  }
+
 
 
   return (
@@ -120,6 +115,7 @@ export const SignUp = () => {
           <h2 className="text-2xl font-bold text-center mb-8">
             Create Your Account
           </h2>
+          {submitError && <p role="alert" className="text-red-600 text-sm mb-4">{submitError} If you already signed up, use resend verification below.</p>}
 
           <form
             onSubmit={handleSubmit}
@@ -274,9 +270,10 @@ export const SignUp = () => {
             {/* Submit */}
             <button
               type="submit"
+              disabled={isLoading}
               className="md:col-span-2 bg-blue-500 text-white py-2 mt-7 rounded-xl hover:bg-blue-600 transition font-medium shadow-md"
             >
-              Sign Up
+              {isLoading ? "Sending verification..." : "Sign Up"}
             </button>
           </form>
         </div>
@@ -286,6 +283,7 @@ export const SignUp = () => {
           <NavLink to="/login" className="text-red-600 pl-2 hover:underline">
             Login
           </NavLink>
+          <NavLink to="/verification-link-sent" className="text-blue-600 pl-2 hover:underline">Resend verification</NavLink>
         </div>
       </div>
     </>

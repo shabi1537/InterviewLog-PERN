@@ -21,8 +21,7 @@ exports.signup = async (req, res, next) => {
     try {
         await signupService(req.body);
 
-        return successResponse(res, 201, "Account created");
-        // return successResponse(res, 201, "Verification email sent. Please check your inbox.");
+        return successResponse(res, 201, "Verification email sent. Please check your inbox.");
 
     } catch (error) {
         next(error);
@@ -46,17 +45,14 @@ exports.verifyEmail = async (req, res, next) => {
 };
 
 
-// exports.resendEmail = async (res, req, next) => {
-
-//     try {
-
-//         await resendEmailService()
-
-//         return successResponse(res, 201, "Verification email sent again. Please check your inbox.")
-//     } catch (error) {
-//         next(error)
-//     }
-// }
+exports.resendEmail = async (req, res, next) => {
+    try {
+        await resendEmailService(req.body.email);
+        return successResponse(res, 200, "If verification is pending, a new link will be sent when eligible.");
+    } catch (error) {
+        next(error);
+    }
+};
 
 
 

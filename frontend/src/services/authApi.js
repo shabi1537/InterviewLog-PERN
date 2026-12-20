@@ -13,6 +13,9 @@ export const authApi = baseApi.injectEndpoints({
         body: data,
       })
     }),
+    resendEmail: builder.mutation({
+      query: (email) => ({ url: "/auth/resend-email", method: "POST", body: { email } }),
+    }),
 
     // LOGIN
     login: builder.mutation({
@@ -102,6 +105,7 @@ export const authApi = baseApi.injectEndpoints({
 
 export const {
   useSignupMutation,
+  useResendEmailMutation,
   useLoginMutation,
   useGetMeQuery,
   useLogoutMutation,
