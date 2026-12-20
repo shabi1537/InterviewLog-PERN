@@ -117,6 +117,8 @@ DB-VERIFY-02 performed no backup, adoption, migration, schema change, or applica
 
 ## Historical baseline notes
 
+DB-02A rehearsed a custom-format backup and baseline adoption on a separately approved restored copy. It did not modify the original database. See [DATABASE_ADOPTION_REHEARSAL.md](DATABASE_ADOPTION_REHEARSAL.md) for the verified results and proposed DB-02B plan.
+
 BASE-03 used the main disposable database for separately authorized application runtime checks. Its schema and one migration-history row remained intact; three identified synthetic users and colleges were retained. See [RUNTIME_BASELINE.md](RUNTIME_BASELINE.md) for the runtime setup, fixture inventory, and post-run catalog counts. The original application database remained outside scope.
 
 ### Existing database adoption planning only
