@@ -1,16 +1,22 @@
 import React from 'react'
-import { dummyFriends } from "../../../constants/dummyFriends";
-import { FaMessage } from "react-icons/fa6";
 import { RxCross1 } from "react-icons/rx";
 
 import { useNavigate } from 'react-router-dom';
-import { useGetPendingFriendRequestsQuery } from '../../../services/friendshipApi';
+import { useGetPendingFriendRequestsQuery, useAcceptFriendRequestMutation, useRejectFriendRequestMutation } from '../../../services/friendshipApi';
 import { BallTriangleLoader } from '../../Loader/BallTriangleLoader';
 
 
 export const RequestsModal = ({ close }) => {
 
     const navigate = useNavigate()
+    const [actionError, setActionError] = React.useState('')
+    const [accept, { isLoading: accepting }] = useAcceptFriendRequestMutation()
+    const [reject, { isLoading: rejecting }] = useRejectFriendRequestMutation()
+    const run = async (action, id) => {
+        setActionError('')
+        try { await action(id).unwrap() }
+        catch (error) { setActionError(error?.data?.message || 'Request action failed') }
+    }
 
     //rtk
     const { data: pendingRequests, isLoading, isError } = useGetPendingFriendRequestsQuery(undefined, {
@@ -46,6 +52,8 @@ export const RequestsModal = ({ close }) => {
                     </div>
 
                     {/* FRIENDS LIST */}
+                    {isError && <p role="alert">Could not load requests.</p>}
+                    {actionError && <p role="alert">{actionError}</p>}
                     <div className="max-h-82 overflow-y-auto px-2">
                         {!isLoading && pendingRequests?.data?.length === 0 ? (
                             <div className="flex flex-col items-center justify-center text-center gap-4 py-8">
@@ -90,11 +98,13 @@ export const RequestsModal = ({ close }) => {
 
                                 {/* RIGHT: ACTION */}
                                 <button
-                                    onClick={(e) => e.stopPropagation()}
+                                    onClick={(e) => { e.stopPropagation(); run(accept, item.id) }}
+                                    disabled={accepting || rejecting}
                                     className="px-4 py-1.5 cursor-pointer text-sm font-medium text-white rounded-full bg-indigo-500 hover:bg-indigo-400 active:scale-95 transition"
                                 >
                                     Confirm
                                 </button>
+                                <button type="button" disabled={accepting || rejecting} onClick={(e) => { e.stopPropagation(); run(reject, item.id) }}>Reject</button>
                             </div>
                         )))}
                     </div>

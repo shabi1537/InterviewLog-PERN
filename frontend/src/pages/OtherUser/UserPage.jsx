@@ -3,24 +3,21 @@ import { UserNavbar } from '../../components/UserNavbar/UserNavbar'
 import { useNavigate, useParams } from 'react-router-dom'
 import { SignupLoginPageLoader } from '../../components/Loader/SignupLoginPageLoader'
 import { useGetSingleCollegePeopleQuery } from '../../services/collegeUsersApi'
-import { MdModeEditOutline } from "react-icons/md";
 import { ProfileItem } from '../../components/ProfilePage/ProfileItem'
 import { GridHeaderButton } from '../../components/ProfilePage/GridHeaderButton'
 import { AccountLock } from '../../components/OtherUser/AccountLock'
 import { IoPersonAdd } from "react-icons/io5";
 import { GiCrossMark } from "react-icons/gi";
 import { GiCheckMark } from "react-icons/gi";
-import { AiFillMessage } from "react-icons/ai";
-import { useAcceptFriendRequestMutation, useBlockUserMutation, useCancelSentFriendRequestMutation, useSendFriendRequestMutation, useUnblockUserMutation } from '../../services/friendshipApi'
+import { useAcceptFriendRequestMutation, useRejectFriendRequestMutation, useUnfriendMutation, useBlockUserMutation, useCancelSentFriendRequestMutation, useSendFriendRequestMutation, useUnblockUserMutation } from '../../services/friendshipApi'
 import { FriendshipStatusBtn } from '../../components/OtherUser/FriendshipStatusBtn'
 
 export const UserPage = () => {
 
 
     //states
-    const [isPostsOpen, setIsPostsOpen] = useState(true)
-    const [isMyExperiencesOpen, setIsMyExperiencesOpen] = useState(true)
     const [selectedGridHeader, setSelectedGridHeader] = useState('Posts')
+    const [actionError, setActionError] = useState('')
 
     //constants
     const gridHeaderItemList = ['Posts', 'Experiences']
@@ -37,77 +34,50 @@ export const UserPage = () => {
         refetchOnMountOrArgChange: true,
     })
 
-    const [sendFriendRequest, { isLoading: sendRequestLoading, isError: sendRequestError }] = useSendFriendRequestMutation()
-    const [cancelSentFriendRequest, { isLoading: cancelSentRequestLoading, isError: cancelSentRequestError }] = useCancelSentFriendRequestMutation()
-    const [acceptFriendRequest, { isLoading: acceptReqLoading, isError: acceptReqError }] = useAcceptFriendRequestMutation()
-    const [blockUser, {isLoading: blockLoading, isError: blockError}] = useBlockUserMutation()
-    const [unblockUser, { isLoading: unblockLoading, isError: unblockError }] = useUnblockUserMutation()
+    const [sendFriendRequest, { isLoading: sendRequestLoading }] = useSendFriendRequestMutation()
+    const [cancelSentFriendRequest, { isLoading: cancelSentRequestLoading }] = useCancelSentFriendRequestMutation()
+    const [acceptFriendRequest, { isLoading: acceptReqLoading }] = useAcceptFriendRequestMutation()
+    const [blockUser, {isLoading: blockLoading }] = useBlockUserMutation()
+    const [unblockUser, { isLoading: unblockLoading }] = useUnblockUserMutation()
+    const [rejectFriendRequest, { isLoading: rejectLoading }] = useRejectFriendRequestMutation()
+    const [unfriend, { isLoading: unfriendLoading }] = useUnfriendMutation()
+    const busy = sendRequestLoading || cancelSentRequestLoading || acceptReqLoading || rejectLoading || unfriendLoading || blockLoading || unblockLoading
+    const runAction = async (action) => {
+        if (busy) return
+        setActionError('')
+        try { await action().unwrap() }
+        catch (error) { setActionError(error?.data?.message || 'Friendship action failed. Please try again.') }
+    }
 
 
     //functions
     const handleGridBar = (id) => {
-        console.log(id)
         if (id === 'Posts') {
             setSelectedGridHeader('Posts')
-            setIsPostsOpen(true)
-            setIsMyExperiencesOpen(false)
         }
         else if (id === 'Experiences') {
             setSelectedGridHeader('Experiences')
-            setIsMyExperiencesOpen(true)
-            setIsPostsOpen(false)
         }
 
 
     }
 
-    const handleAddFriend = async () => {
-        try {
-            await sendFriendRequest(userData?.data?.user?.id ?? '').unwrap()
-            console.log('req sent successfully....')
-        } catch (error) {
-            console.log('errrror : ', sendRequestError)
-        }
-    }
+    const handleAddFriend = () => runAction(() => sendFriendRequest(id))
 
-    const handleCancelFriendRequest = async () => {
-        try {
-            await cancelSentFriendRequest(userData?.data?.friendshipId ?? '').unwrap()
-            console.log('req cancelled successfully....')
-        } catch (error) {
-            console.log('error while cancelling req : ', error)
-        }
-    }
+    const handleCancelFriendRequest = () => runAction(() => cancelSentFriendRequest(userData?.data?.friendshipId))
 
-    const handleConfirmFriendRequest = async () => {
-        try {
-            await acceptFriendRequest(userData?.data?.friendshipId ?? '').unwrap()
-        } catch (error) {
-            console.log('error while accepting req : ', error)
-        }
-    }
+    const handleConfirmFriendRequest = () => runAction(() => acceptFriendRequest(userData?.data?.friendshipId))
+    const handleRejectFriendRequest = () => runAction(() => rejectFriendRequest(userData?.data?.friendshipId))
+    const handleUnfriend = () => runAction(() => unfriend(id))
 
-    const handleBlock = async() => {
-        try {
-            await blockUser(id).unwrap()
-            console.log('blocking successful..')
-        } catch (error) {
-            console.log('error while blocking ', error)
-        }
-    }
+    const handleBlock = () => runAction(() => blockUser(id))
 
-    const handleUnblock = async () => {
-        try {
-            await unblockUser(id ?? '').unwrap()
-            console.log('Unblock successful')
-        } catch (error) {
-            console.log('Error while unblocking : ', error)
-        }
-    }
+    const handleUnblock = () => runAction(() => unblockUser(id))
 
     if (userLoading) {
         return <SignupLoginPageLoader />
     }
+    if (userError) return <><UserNavbar /><main className="pt-28 p-6" role="alert">Could not load this profile.</main></>
 
 
     return (
@@ -129,6 +99,7 @@ export const UserPage = () => {
 
 
                         <div className="text-2xl font-medium text-gray-800">{userData?.data?.user?.full_name ?? ''}</div>
+                        {actionError && <p role="alert" className="text-red-600">{actionError}</p>}
 
 
                         {/* ADD FRIEND */}
@@ -137,7 +108,7 @@ export const UserPage = () => {
                                 icon={<IoPersonAdd />}
                                 btnColor='bg-blue'
                                 label="Add Friend"
-                                loading={sendRequestLoading}
+                                loading={busy}
                                 handleClick={handleAddFriend}
                             />
                         )}
@@ -149,7 +120,7 @@ export const UserPage = () => {
                                     icon={<GiCrossMark />}
                                     btnColor='bg-slate'
                                     label="Cancel"
-                                    loading={cancelSentRequestLoading}
+                                    loading={busy}
                                     handleClick={handleCancelFriendRequest}
                                 />
                             ) : (
@@ -157,34 +128,15 @@ export const UserPage = () => {
                                     icon={<GiCheckMark />}
                                     btnColor='bg-slate'
                                     label="Confirm"
-                                    loading={sendRequestLoading}
+                                    loading={busy}
                                     handleClick={handleConfirmFriendRequest}
                                 />
                             )
                         )}
-
-                        {/* {userData?.data?.connectionStatus === 'BLOCKED' && (
-
-                            <FriendshipStatusBtn
-                                icon={<GiCrossMark />}
-                                btnColor='bg-slate'
-                                label="Unblock"
-                                loading={unblockLoading}
-                                handleClick={handleUnblock}
-                            />
-                        )} */}      
+                        {userData?.data?.connectionStatus === 'PENDING' && userData?.data?.senderId !== userData?.data?.loggedInUserId && <FriendshipStatusBtn label="Reject" loading={busy} handleClick={handleRejectFriendRequest} />}
 
                         {/* FRIENDS */}
-                        {userData?.data?.connectionStatus === 'ACCEPTED' && (
-
-                            <FriendshipStatusBtn
-                                // icon={<AiFillMessage />}
-                                btnColor='bg-slate'
-                                label="Message"
-                                loading={cancelSentRequestLoading}
-                                handleClick={handleCancelFriendRequest}
-                            />
-                        )}
+                        {userData?.data?.connectionStatus === 'ACCEPTED' && <FriendshipStatusBtn label="Unfriend" loading={busy} handleClick={handleUnfriend} />}
 
 
                         <ProfileItem label="Branch" value={userData?.data?.user?.branch} />
@@ -194,22 +146,23 @@ export const UserPage = () => {
 
                         {/* BLOCKED */}
 
-                        {userData?.data?.connectionStatus === 'BLOCKED' ? (
+                        {userData?.data?.connectionStatus === 'BLOCKED' && userData?.data?.blockedBy === userData?.data?.loggedInUserId ? (
                             <FriendshipStatusBtn
                                 // icon={<GiCrossMark />}
                                 btnColor='bg-slate'
                                 label="Unblock"
-                                loading={unblockLoading}
+                                loading={busy}
                                 handleClick={handleUnblock}
-                            />) : (
+                            />) : userData?.data?.connectionStatus !== 'BLOCKED' && (
                             <FriendshipStatusBtn
                                 // icon={<GiCrossMark />}
                                 btnColor='bg-slate'
                                 label="Block"
-                                loading={blockLoading}
+                                loading={busy}
                                 handleClick={handleBlock}
                             />
                         )}
+                        {userData?.data?.connectionStatus === 'BLOCKED' && userData?.data?.blockedBy !== userData?.data?.loggedInUserId && <p>Friendship unavailable</p>}
 
                         <div className="flex flex-col md:flex-row gap-8 items-center md:items-start">
                             {/* Avatar */}

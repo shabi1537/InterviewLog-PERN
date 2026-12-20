@@ -1,4 +1,4 @@
-const { Op, where } = require('sequelize')
+const { Op, UniqueConstraintError } = require('sequelize')
 const db = require('../models')
 const { normalizeUserPair } = require('../utils/friendship.util');
 const { User, Friendship } = db
@@ -61,13 +61,16 @@ exports.sendFriendRequestService = async (senderId, receiverId) => {
     }
 
     // 5- Create new friend request
-    await Friendship.create({
-        user_one,
-        user_two,
-        sender_id: senderId,
-        receiver_id: receiverId,
-        status: "PENDING",
-    });
+    try {
+        await Friendship.create({
+            user_one, user_two, sender_id: senderId, receiver_id: receiverId, status: 'PENDING',
+        });
+    } catch (error) {
+        if (!(error instanceof UniqueConstraintError)) throw error;
+        const conflict = new Error('Friendship already exists');
+        conflict.statusCode = 409;
+        throw conflict;
+    }
 
     return true;
 };
@@ -102,7 +105,12 @@ exports.cancelSentFriendRequestService = async (userId, friendshipId) => {
     }
 
     // 4- Delete request
-    await friendship.destroy();
+    const removed = await Friendship.destroy({ where: { id: friendshipId, sender_id: userId, status: 'PENDING' } });
+    if (!removed) {
+        const err = new Error('Friend request is no longer pending');
+        err.statusCode = 409;
+        throw err;
+    }
 
     return true;
 };
@@ -136,8 +144,14 @@ exports.acceptFriendRequestService = async (userId, friendshipId) => {
     }
 
     // 4- Accept request
-    friendship.status = "ACCEPTED";
-    await friendship.save();
+    const [changed] = await Friendship.update({ status: 'ACCEPTED' }, {
+        where: { id: friendshipId, receiver_id: userId, status: 'PENDING' },
+    });
+    if (!changed) {
+        const err = new Error('Friend request is no longer pending');
+        err.statusCode = 409;
+        throw err;
+    }
 
     return true;
 };
@@ -170,7 +184,12 @@ exports.rejectFriendRequestService = async (userId, friendshipId) => {
     }
 
     // 4- Delete request
-    await friendship.destroy();
+    const removed = await Friendship.destroy({ where: { id: friendshipId, receiver_id: userId, status: 'PENDING' } });
+    if (!removed) {
+        const err = new Error('Friend request is no longer pending');
+        err.statusCode = 409;
+        throw err;
+    }
 
     return true;
 }
@@ -191,10 +210,7 @@ exports.unfriendService = async (userId, targetUserId) => {
     const friendship = await Friendship.findOne({
         where: {
             status: "ACCEPTED",
-            [db.Sequelize.Op.or]: [
-                { user_one: userId, user_two: targetUserId },
-                { user_one: targetUserId, user_two: userId },
-            ],
+            ...normalizeUserPair(userId, targetUserId),
         },
     });
 
@@ -205,7 +221,12 @@ exports.unfriendService = async (userId, targetUserId) => {
     }
 
     // 3- Delete friendship
-    await friendship.destroy();
+    const removed = await Friendship.destroy({ where: { id: friendship.id, status: 'ACCEPTED' } });
+    if (!removed) {
+        const err = new Error('Friendship is no longer accepted');
+        err.statusCode = 409;
+        throw err;
+    }
 
     return true;
 };
@@ -365,18 +386,24 @@ exports.blockUserService = async (blockerId, targetUserId) => {
     });
 
     // 5- Already blocked by this user
-    if (existing && existing.status === "BLOCKED" && existing.blocked_by === blockerId) {
-        const err = new Error("User is already blocked");
-        err.statusCode = 400;
+    if (existing && existing.status === 'BLOCKED') {
+        const err = new Error(existing.blocked_by === blockerId ? 'User is already blocked' : 'You cannot change this block');
+        err.statusCode = existing.blocked_by === blockerId ? 400 : 403;
         throw err;
     }
 
     // 6- Update or create block
     if (existing) {
-        existing.status = "BLOCKED";
-        existing.blocked_by = blockerId;
-        await existing.save();
+        const [changed] = await Friendship.update({ status: 'BLOCKED', blocked_by: blockerId }, {
+            where: { id: existing.id, status: existing.status },
+        });
+        if (!changed) {
+            const err = new Error('Friendship changed; retry the request');
+            err.statusCode = 409;
+            throw err;
+        }
     } else {
+        try {
         await Friendship.create({
             user_one,
             user_two,
@@ -385,6 +412,12 @@ exports.blockUserService = async (blockerId, targetUserId) => {
             status: "BLOCKED",
             blocked_by: blockerId,
         });
+        } catch (error) {
+            if (!(error instanceof UniqueConstraintError)) throw error;
+            const conflict = new Error('Friendship changed; retry the request');
+            conflict.statusCode = 409;
+            throw conflict;
+        }
     }
 
     return true;
@@ -440,7 +473,12 @@ exports.unblockUserService = async (blockerId, targetUserId) => {
     }
 
     // 7- Remove block (reset relationship)
-    await friendship.destroy();
+    const removed = await Friendship.destroy({ where: { id: friendship.id, status: 'BLOCKED', blocked_by: blockerId } });
+    if (!removed) {
+        const err = new Error('Block changed; retry the request');
+        err.statusCode = 409;
+        throw err;
+    }
 
     return true;
 };
@@ -460,7 +498,6 @@ exports.getBlockedUsersService = async (userId) => {
         },
     });
 
-    console.log(blockedRelations)
 
     // 2- No blocked users → return empty list
     if (blockedRelations.length === 0) {
@@ -502,7 +539,7 @@ exports.getFriendshipStatusService = async (userId, otherUserId) => {
 
     //check if other user exist
 
-    const targetUser = await findByPk(otherUserId)
+    const targetUser = await User.findByPk(otherUserId)
     if (!targetUser || !targetUser.is_active) {
         const err = new Error('Target user does not exist')
         err.statusCode = 404
@@ -511,10 +548,7 @@ exports.getFriendshipStatusService = async (userId, otherUserId) => {
 
     const friendship = await Friendship.findOne({
         where: {
-            [Op.or]: [
-                { user_one: userId },
-                { user_two: otherUserId }
-            ]
+            ...normalizeUserPair(userId, otherUserId)
         }
     })
 
@@ -524,3 +558,14 @@ exports.getFriendshipStatusService = async (userId, otherUserId) => {
 
     return friendship.status
 }
+
+// Reusable eligibility check for future HTTP and socket chat authorization.
+exports.hasAcceptedFriendshipService = async (userId, otherUserId) => {
+    if (!userId || !otherUserId || userId === otherUserId) return false;
+    const { user_one, user_two } = normalizeUserPair(userId, otherUserId);
+    const [friendship, activeUsers] = await Promise.all([
+        Friendship.findOne({ where: { user_one, user_two, status: 'ACCEPTED' } }),
+        User.count({ where: { id: [userId, otherUserId], is_active: true } }),
+    ]);
+    return Boolean(friendship) && activeUsers === 2;
+};

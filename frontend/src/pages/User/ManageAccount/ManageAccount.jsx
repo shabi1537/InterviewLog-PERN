@@ -9,8 +9,8 @@ export const ManageAccount = () => {
     const [isSentRequestsModalOpen, setIsSentRequestsModalOpen] = useState(false)
 
     //rtk
-    const [getSentFriendRequests, { data: sentRequestData, isFetching, isLoading }] = useLazyGetSentFriendRequestsQuery();
-    const [getBlockedUser, { data: blockedUsersData, isLoading: blockedUsersLoading }] = useLazyGetBlockedUserQuery()
+    const [getSentFriendRequests, { data: sentRequestData, error: sentError, isFetching, isLoading }] = useLazyGetSentFriendRequestsQuery();
+    const [getBlockedUser, { data: blockedUsersData, error: blockedError, isLoading: blockedUsersLoading }] = useLazyGetBlockedUserQuery()
 
     //functions
     const getSentRequestsFxn = async () => {
@@ -36,10 +36,14 @@ export const ManageAccount = () => {
 
             {isBlockModalOpen && <BlockedAndSentRequestsModal
                 users={blockedUsersData?.data || []}
+                error={blockedError}
+                loading={blockedUsersLoading}
                 closeModal={() => setIsBlockModalOpen(false)} label='Blocked' />}
 
             {isSentRequestsModalOpen && <BlockedAndSentRequestsModal
                 users={sentRequestData?.data ?? []}
+                error={sentError}
+                loading={isLoading || isFetching}
                 closeModal={() => setIsSentRequestsModalOpen(false)} label='Sent Requests'
             />}
 

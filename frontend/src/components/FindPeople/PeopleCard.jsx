@@ -1,11 +1,13 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
-import { useSendFriendRequestMutation } from "../../services/friendshipApi";
+import { useGetFriendshipStatusQuery } from "../../services/friendshipApi";
 
 export const PeopleCard = ({ user, onClick, loading }) => {
 
     //hooks
     const navigate = useNavigate()
+    const { data: statusData, isLoading: statusLoading, isError: statusError } = useGetFriendshipStatusQuery(user.id)
+    const status = statusData?.data
 
 
     return (
@@ -39,7 +41,7 @@ export const PeopleCard = ({ user, onClick, loading }) => {
 
             <button
                 onClick={onClick}
-                disabled={loading}
+                disabled={loading || statusLoading || statusError || status !== 'NO_RELATION'}
                 className={`flex justify-center items-center gap-2 mb-4
                                     ${loading ? 'bg-blue-400 cursor-not-allowed' : 'bg-blue-500 hover:bg-blue-400'}
                                     py-1 px-7 rounded-3xl text-white font-medium transition`}
@@ -51,7 +53,7 @@ export const PeopleCard = ({ user, onClick, loading }) => {
                     </>
                 ) : (
                     <>
-                        <span>Add</span>
+                        <span>{statusError ? 'Unavailable' : status === 'PENDING' ? 'Pending' : status === 'BLOCKED' ? 'Blocked' : status === 'ACCEPTED' ? 'Friends' : 'Add'}</span>
                         
                     </>
                 )}

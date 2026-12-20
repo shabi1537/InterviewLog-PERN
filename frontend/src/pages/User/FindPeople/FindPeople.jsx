@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useState } from "react";
 import { UserNavbar } from "../../../components/UserNavbar/UserNavbar";
 import { PeopleCard } from "../../../components/FindPeople/PeopleCard";
 import { useGetCollegePeoplesQuery } from "../../../services/collegeUsersApi";
@@ -8,6 +8,7 @@ import { useSendFriendRequestMutation } from "../../../services/friendshipApi";
 // import { PeopleCard } from "./PeopleCard";
 
 export const FindPeople = () => {
+  const [actionError, setActionError] = useState('')
   // Dummy users array
   // let users = [
   //   { full_name: "Shabi Abdullah", avatar_key: "avatar_1.png", degree: "B.Tech, CSE" },
@@ -22,11 +23,11 @@ export const FindPeople = () => {
   const [sendFriendRequest, { isLoading: sendRequestLoading, isError: sendRequestError }] = useSendFriendRequestMutation()
 
   const handleAddFriend = async (id) => {
-
+    setActionError('')
     try {
       await sendFriendRequest(id).unwrap()
     } catch (error) {
-      console.log('Error while sending request ', error)
+      setActionError(error?.data?.message || 'Could not send friend request')
     }
 
   };
@@ -44,18 +45,18 @@ export const FindPeople = () => {
       <main className="min-h-screen bg-gray-50 pt-28 px-4">
         <div className="max-w-5xl mx-auto">
           <h1 className="text-2xl font-bold mb-6">Find People</h1>
+          {error && <p role="alert">Could not load people.</p>}
+          {actionError && <p role="alert">{actionError}</p>}
 
           {/* People cards grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
-            {response?.data?.length !== 0 && response.data.map((u, idx) => (
+            {response?.data?.map((u) => (
 
-              <PeopleCard key={idx} user={u} text='Add Friend' onClick={() => handleAddFriend(u.id)} />
+              <PeopleCard key={u.id} user={u} loading={sendRequestLoading} onClick={() => handleAddFriend(u.id)} />
 
             ))}
 
-            {response?.data?.length === (
-              <div>No Users Found from your college</div>
-            )}
+            {response?.data?.length === 0 && <div>No users found from your college.</div>}
           </div>
 
         </div>

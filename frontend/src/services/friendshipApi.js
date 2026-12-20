@@ -1,4 +1,3 @@
-import { MyFriends } from "../pages/User/Friends/AllFriends/MyFriends";
 import { baseApi } from "./baseApi";
 
 const friendshipApi = baseApi.injectEndpoints({
@@ -18,7 +17,7 @@ const friendshipApi = baseApi.injectEndpoints({
                 url: `/friends/${id}`,
                 method: 'GET'
             }),
-            providesTags: ['Friend']
+            providesTags: (result, error, id) => [{ type: 'Friend', id }]
         }),
 
         getSentFriendRequests: builder.query({
@@ -51,7 +50,7 @@ const friendshipApi = baseApi.injectEndpoints({
                 method: 'POST',
                 body: {receiverId},
             }),
-            invalidatesTags : ['CollegeUser', 'CollegePeoples', 'PendingRequests']
+            invalidatesTags : ['CollegeUser', 'CollegePeoples', 'SentRequests', 'PendingRequests', 'FriendshipStatus']
 
         }),
 
@@ -61,7 +60,7 @@ const friendshipApi = baseApi.injectEndpoints({
                 method: 'POST',
                 body: {targetUserId}
             }),
-            invalidatesTags: ['MyFriends', 'CollegeUser'],
+            invalidatesTags: ['MyFriends', 'Friend', 'CollegeUser', 'CollegePeoples', 'FriendshipStatus'],
         }),
 
         acceptFriendRequest: builder.mutation({
@@ -69,7 +68,7 @@ const friendshipApi = baseApi.injectEndpoints({
                 url: `/friends/request/${id}/accept`,
                 method: 'PATCH'
             }),
-            invalidatesTags:['MyFriends', 'PendingRequests', 'CollegeUser', 'CollegePeoples']
+            invalidatesTags:['MyFriends', 'PendingRequests', 'SentRequests', 'CollegeUser', 'CollegePeoples', 'FriendshipStatus']
         }),
 
         rejectFriendRequest: builder.mutation({
@@ -77,7 +76,7 @@ const friendshipApi = baseApi.injectEndpoints({
                 url: `/friends/request/${id}/reject`,
                 method: 'PATCH'
             }),
-            invalidatesTags: ['PendingRequests', 'CollegeUser']
+            invalidatesTags: ['PendingRequests', 'SentRequests', 'CollegeUser', 'FriendshipStatus']
         }),
 
         cancelSentFriendRequest: builder.mutation({
@@ -85,7 +84,7 @@ const friendshipApi = baseApi.injectEndpoints({
                 url: `/friends/request/${id}/cancel`,
                 method: 'DELETE'
             }),
-            invalidatesTags : ['CollegeUser']
+            invalidatesTags : ['CollegeUser', 'SentRequests', 'PendingRequests', 'FriendshipStatus']
         }),
 
         blockUser: builder.mutation({
@@ -94,7 +93,7 @@ const friendshipApi = baseApi.injectEndpoints({
                 method: 'POST',
                 body: {targetUserId},
             }),
-            invalidatesTags: ['MyFriends', 'BlockList', 'SentRequests', 'PendingRequests','CollegeUser']
+            invalidatesTags: ['MyFriends', 'Friend', 'BlockList', 'SentRequests', 'PendingRequests','CollegeUser', 'CollegePeoples', 'FriendshipStatus']
         }),
 
         unblockUser: builder.mutation({
@@ -103,15 +102,13 @@ const friendshipApi = baseApi.injectEndpoints({
                 method: 'POST',
                 body: {targetUserId},
             }),
-            invalidatesTags: ['BlockList','CollegeUser']
+            invalidatesTags: ['BlockList','CollegeUser', 'CollegePeoples', 'FriendshipStatus']
         }),
 
-        // getFriendshipStatus: builder.query({
-        //     query: (id) => ({
-        //         url: `/friends/status/${id}`,
-        //         method: 'GET'
-        //     })
-        // })
+        getFriendshipStatus: builder.query({
+            query: (id) => ({ url: `/friends/status/${id}`, method: 'GET' }),
+            providesTags: (result, error, id) => [{ type: 'FriendshipStatus', id }],
+        }),
 
     })
 })

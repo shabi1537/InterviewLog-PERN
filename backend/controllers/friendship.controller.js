@@ -133,7 +133,7 @@ exports.getFriendsList = async (req, res, next) => {
 exports.getFriend = async (req, res, next) => {
     try {
         const userId = req.user.id;
-        const { friendId } = req.params
+        const { id: friendId } = req.params
 
         const friend = await getFriendService(userId, friendId);
 
@@ -175,7 +175,6 @@ exports.unblockUser = async (req, res, next) => {
 
 
 exports.getBlockedUsers = async (req, res, next) => {
-    console.log('IN BLOCKED CONTROLLERRRRRRRRRRRRRRRRRRRRRRRRRRRRRRRR')
     try {
         const userId = req.user.id;
 

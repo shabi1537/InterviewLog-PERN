@@ -1,32 +1,15 @@
-import React, { useEffect } from "react";
+import React from "react";
 import { RxCross1 } from "react-icons/rx";
-import { FaMessage } from "react-icons/fa6";
-import { dummyFriends } from "../../../constants/dummyFriends";
 import { useNavigate } from "react-router-dom";
 import { useGetMyFriendsQuery } from "../../../services/friendshipApi";
-import { BallTriangleLoader } from "../../Loader/BallTriangleLoader";
 
 export const FriendsModal = ({ close }) => {
 
-    //jasie hi ye component mount hoga hm yahn pe api call krenge to get all friends
     const navigate = useNavigate()
 
     const { data: friendsData, error, isLoading, isFetching } = useGetMyFriendsQuery(undefined, {
         refetchOnMountOrArgChange: true
     })
-
-    // useEffect(() => {
-    //     if (data?.data) {
-    //         console.log(data.data)
-    //     } else if (error) {
-
-    //     }
-    // }, [data, error])
-
-    if (isLoading || isFetching) {
-        return <BallTriangleLoader />
-    }
-
 
     return (
         <>
@@ -39,7 +22,7 @@ export const FriendsModal = ({ close }) => {
                     className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl animate-scaleIn overflow-hidden z-[90]">
 
 
-                    {!isLoading && <div>
+                    <div>
 
                         {/* HEADER */}
                         <div className="relative flex items-center justify-center py-3">
@@ -64,8 +47,10 @@ export const FriendsModal = ({ close }) => {
                         </div>
 
                         {/* FRIENDS LIST */}
+                        {(isLoading || isFetching) && <p>Loading friends...</p>}
+                        {error && <p role="alert">Could not load friends.</p>}
                         <div className="max-h-82 overflow-y-auto px-2">
-                            {!isLoading && friendsData?.data?.length === 0 ? (
+                            {!isLoading && !error && friendsData?.data?.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center text-center gap-4 py-8">
 
                                     {/* ICON / IMAGE */}
@@ -92,7 +77,7 @@ export const FriendsModal = ({ close }) => {
                                     <div className="flex items-center gap-3">
                                         <img
                                             src={`/avatars/${item?.avatar_key}`}
-                                            alt={item.sender?.full_name}
+                                        alt={item.full_name}
                                             className="w-12 h-12 rounded-full object-cover ring-2 ring-gray-200 group-hover:ring-indigo-400 transition"
                                         />
 
@@ -108,10 +93,10 @@ export const FriendsModal = ({ close }) => {
 
                                     {/* RIGHT: ACTION */}
                                     <button
-                                        onClick={(e) => e.stopPropagation()}
+                                        onClick={(e) => { e.stopPropagation(); navigate(`/user/${item.id}`); close() }}
                                         className="px-4 py-1.5 cursor-pointer text-sm font-medium text-white rounded-full bg-indigo-500 hover:bg-indigo-400 active:scale-95 transition"
                                     >
-                                        Message
+                                        Profile
                                     </button>
                                 </div>
                             )))}
@@ -119,7 +104,7 @@ export const FriendsModal = ({ close }) => {
 
 
 
-                    </div>}
+                    </div>
 
                 </div>
             </div>

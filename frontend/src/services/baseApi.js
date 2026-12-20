@@ -60,7 +60,7 @@ export const baseApi = createApi({
   reducerPath: "api",
   baseQuery: baseQueryWithReauth,
   tagTypes: ["User", "Posts", "CollegeExperiences", "MyExperiences",
-    "MyFriends", "Friend", "SentRequests", "PendingRequests", "BlockList",
+    "MyFriends", "Friend", "FriendshipStatus", "SentRequests", "PendingRequests", "BlockList",
     "MySingleExperience", "CollegePeoples", "CollegeUser", "AdminInterviews"],
   endpoints: () => ({}),
 });

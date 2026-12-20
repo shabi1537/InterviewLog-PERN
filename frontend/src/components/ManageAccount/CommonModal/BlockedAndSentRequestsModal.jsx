@@ -1,29 +1,23 @@
-import React, { useEffect } from 'react'
+import React, { useState } from 'react'
 import { RxCross1 } from "react-icons/rx";
-import { FaMessage } from "react-icons/fa6";
-import { dummyFriends } from '../../../constants/dummyFriends';
 import { useNavigate } from 'react-router-dom';
+import { useCancelSentFriendRequestMutation, useUnblockUserMutation } from '../../../services/friendshipApi'
 
 
 
-export const BlockedAndSentRequestsModal = ({ label, closeModal, users }) => {
+export const BlockedAndSentRequestsModal = ({ label, closeModal, users, error, loading }) => {
 
 
     const navigate = useNavigate()
 
-    const unsendFriendRequest = (id) => {
-        console.log('unsendFriendRequest clicked...', id)
-        //todo api call
+    const [cancel, { isLoading: cancelling }] = useCancelSentFriendRequestMutation()
+    const [unblock, { isLoading: unblocking }] = useUnblockUserMutation()
+    const [actionError, setActionError] = useState('')
+    const run = async (action, id) => {
+        setActionError('')
+        try { await action(id).unwrap() }
+        catch (error) { setActionError(error?.data?.message || 'Action failed') }
     }
-
-    const unblock = (id) => {
-        console.log('unblock clicked...', id)
-        //todo api call
-    }
-
-    useEffect(() => {
-        console.log('users in useEffect :', users)
-    }, [])
 
     return (
         <>
@@ -50,9 +44,12 @@ export const BlockedAndSentRequestsModal = ({ label, closeModal, users }) => {
                     </div>
 
                     {/* FRIENDS LIST / EMPTY STATE */}
+                    {loading && <p>Loading...</p>}
+                    {error && <p role="alert">Could not load {label.toLowerCase()}.</p>}
+                    {actionError && <p role="alert">{actionError}</p>}
                     <div className="max-h-92 overflow-y-auto px-4 py-6">
 
-                        {users.length === 0 ? (
+                        {!loading && !error && users.length === 0 ? (
                             <div className="flex flex-col items-center justify-center text-center gap-4 py-10">
 
                                 {/* ICON / IMAGE */}
@@ -110,7 +107,8 @@ export const BlockedAndSentRequestsModal = ({ label, closeModal, users }) => {
 
                                         {label === 'Blocked' && (
                                             <button
-                                                onClick={() => unblock(user.id)}
+                                                onClick={() => run(unblock, user.id)}
+                                                disabled={unblocking || cancelling}
                                                 className="py-1 shadow-md font-medium text-sm px-3 rounded-xl bg-gray-200 hover:bg-gray-300 transition"
                                             >
                                                 Unblock
@@ -119,7 +117,8 @@ export const BlockedAndSentRequestsModal = ({ label, closeModal, users }) => {
 
                                         {label === 'Sent Requests' && (
                                             <button
-                                                onClick={() => unsendFriendRequest(user.id)}
+                                                onClick={() => run(cancel, item.id)}
+                                                disabled={unblocking || cancelling}
                                                 className="py-1 font-medium shadow-md text-sm px-3 rounded-xl bg-gray-200 hover:bg-gray-300 transition"
                                             >
                                                 Cancel

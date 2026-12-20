@@ -104,6 +104,7 @@ exports.getSingleMyCollegeUserService = async (targetUserId, collegeId, currentU
     friendshipId: friendship.id,
     senderId: friendship.sender_id,
     receiverId: friendship.receiver_id,
+    blockedBy: friendship.blocked_by,
     loggedInUserId: currentUserId
   }
 
