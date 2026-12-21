@@ -41,6 +41,7 @@ const adminApi = baseApi.injectEndpoints({
                 method: 'PATCH',
             }),
             invalidatesTags: (result, error, id) => error ? [] : [
+                'UserStats',
                 { type: 'AdminInterviews', id: 'PENDING' },
                 { type: 'AdminInterviews', id: 'APPROVED' },
                 { type: 'AdminInterviews', id },
@@ -57,6 +58,7 @@ const adminApi = baseApi.injectEndpoints({
                 body: { reason },
             }),
             invalidatesTags: (result, error, { id }) => error ? [] : [
+                'UserStats',
                 { type: 'AdminInterviews', id: 'PENDING' },
                 { type: 'AdminInterviews', id: 'REJECTED' },
                 { type: 'AdminInterviews', id },

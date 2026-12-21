@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Logo } from "../../components/Navbar/Logo";
 import { Buttons } from "../../components/Navbar/Buttons";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import { useLoginMutation } from "../../services/authApi";
 import { useSelector } from "react-redux";
 import { GuestNavbar } from "../../components/Navbar/GuestNavbar/GuestNavbar";
@@ -14,6 +14,7 @@ export const Login = () => {
   const [form, setForm] = useState({ email: "", password: "", });
   const [login, { isLoading, error, data }] = useLoginMutation()
   const navigate = useNavigate()
+  const location = useLocation()
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -69,6 +70,7 @@ export const Login = () => {
           <h2 className="text-2xl font-bold text-center mb-8">
             Log In to Your Account  
           </h2>
+          {location.state?.notice && <p role="status" className="text-green-700 mb-4">{location.state.notice}</p>}
           
           <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6">
             {/* Email */}

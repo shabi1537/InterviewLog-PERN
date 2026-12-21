@@ -84,7 +84,7 @@ export const UserPage = () => {
     if (userLoading) {
         return <SignupLoginPageLoader />
     }
-    if (userError) return <><UserNavbar /><main className="pt-28 p-6" role="alert">Could not load this profile.</main></>
+    if (userError || !userData?.data?.user) return <><UserNavbar /><main className="pt-28 p-6" role="alert">This profile is unavailable.</main></>
 
 
     return (
@@ -92,14 +92,14 @@ export const UserPage = () => {
 
             <UserNavbar />
 
-            <main className="min-h-screen bg-gray-50 pt-24 px-25">
+            <main className="min-h-screen bg-gray-50 pt-24 px-4 md:px-10">
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-20">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-6xl mx-auto">
 
-                    <div className="flex flex-col w-xs items-center gap-2 h-115 bg-white shadow-lg rounded-md p-5 border border-gray-100">
+                    <div className="flex flex-col w-full max-w-sm items-center gap-2 bg-white shadow-lg rounded-md p-5 border border-gray-100">
 
                         <img
-                            src={`/avatars/${userData?.data?.user?.avatar_key || 'default.png'}`}
+                            src={`/avatars/${userData?.data?.user?.avatar_key?.endsWith('.png') ? userData.data.user.avatar_key : `${userData?.data?.user?.avatar_key || 'default'}.png`}`}
                             alt="Profile Avatar"
                             className="h-32 w-32 rounded-full object-cover shadow-md"
                         />
@@ -148,6 +148,9 @@ export const UserPage = () => {
 
 
                         <ProfileItem label="Branch" value={userData?.data?.user?.branch} />
+                        <ProfileItem label="College" value={userData?.data?.user?.college?.name} />
+                        <ProfileItem label="District" value={userData?.data?.user?.college?.district_name} />
+                        <ProfileItem label="State" value={userData?.data?.user?.college?.state_name} />
                         <ProfileItem label="Specialization" value={userData?.data?.user?.stream} />
                         <ProfileItem label="Start Year" value={userData?.data?.user?.start_date} />
                         <ProfileItem label="End Year" value={userData?.data?.user?.end_date} />
@@ -200,6 +203,8 @@ export const UserPage = () => {
                         </div>
 
                         {userData?.data?.connectionStatus === 'NONE' && <AccountLock />}
+                        {selectedGridHeader === 'Posts' && userData?.data?.connectionStatus !== 'NONE' &&
+                            <p>No public profile posts are available.</p>}
 
 
                         {selectedGridHeader === 'Experiences' &&
@@ -211,6 +216,8 @@ export const UserPage = () => {
                                     </button>
                                 </div>
                             )}
+                        {selectedGridHeader === 'Experiences' && userData?.data?.connectionStatus !== 'ACCEPTED' &&
+                            <p>Interview experiences are available to accepted friends through the college feed.</p>}
 
                     </div>
                 </div>

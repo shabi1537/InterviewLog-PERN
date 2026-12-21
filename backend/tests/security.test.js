@@ -50,7 +50,7 @@ function collegeHarness(friendship = null) {
     };
     const service = loadSource('services/collegeUsers.service.js', {
         sequelize: { Op: { or: Symbol('or'), ne: Symbol('ne') } },
-        '../models': { User, Friendship: { async findOne() { return friendship; } } },
+        '../models': { User, College: {}, Friendship: { async findOne() { return friendship; } } },
     }, logs);
     const controller = loadSource('controllers/collegeUsers.controller.js', {
         '../utils/response.utils': require('../utils/response.utils'),
@@ -113,6 +113,7 @@ function updateHarness() {
     });
     const controller = loadSource('controllers/user.controller.js', {
         '../utils/response.utils': require('../utils/response.utils'),
+        '../utils/authCookies': { clearAuthCookies() {} },
         '../services/user.service': service,
     });
     return { controller, updates, stored };

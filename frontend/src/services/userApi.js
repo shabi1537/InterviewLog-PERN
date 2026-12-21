@@ -1,5 +1,15 @@
-import { setUser } from "../features/auth/authSlice";
+import { setUser, logout } from "../features/auth/authSlice";
 import { baseApi } from "./baseApi";
+
+const endSessionAfterSuccess = async (arg, { dispatch, queryFulfilled }) => {
+    try {
+        await queryFulfilled
+        dispatch(logout())
+        dispatch(baseApi.util.resetApiState())
+    } catch {
+        // Keep the current session when the mutation fails.
+    }
+}
 
 export const userApi = baseApi.injectEndpoints({
 
@@ -31,7 +41,7 @@ export const userApi = baseApi.injectEndpoints({
                 url: '/user/me/stats',
                 method: 'GET'
             }),
-            providesTags: ['User']
+            providesTags: ['UserStats']
 
         }),
 
@@ -52,16 +62,18 @@ export const userApi = baseApi.injectEndpoints({
                 method: 'PATCH',
                 body: data,
             }),
+            onQueryStarted: endSessionAfterSuccess,
         }),
 
         //deactivate account
 
         deactivateAccount: builder.mutation({
-            query: () => ({
+            query: (password) => ({
                 url: '/user/me/deactivate',
                 method: 'PATCH',
+                body: { password },
             }),
-            invalidatesTags: ['User']
+            onQueryStarted: endSessionAfterSuccess,
         }),
 
         //deleting user account
@@ -71,7 +83,7 @@ export const userApi = baseApi.injectEndpoints({
                 method: 'DELETE',
                 body: {password},
             }),
-            invalidatesTags: ['User']
+            onQueryStarted: endSessionAfterSuccess,
         })
     })
 })

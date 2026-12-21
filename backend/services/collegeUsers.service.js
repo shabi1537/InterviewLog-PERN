@@ -1,7 +1,7 @@
 const { Op } = require('sequelize')
 const db = require('../models')
 
-const { User, Friendship } = db
+const { User, College, Friendship } = db
 
 
 // Get all users from same college (except me)
@@ -55,6 +55,7 @@ exports.getSingleMyCollegeUserService = async (targetUserId, collegeId, currentU
       is_active: true,
     },
     attributes: ['id', 'full_name', 'branch', 'stream', 'start_date', 'end_date', 'avatar_key'],
+    include: [{ model: College, as: 'college', attributes: ['id', 'name', 'state_name', 'district_name'] }],
   })
 
   if (!user) {

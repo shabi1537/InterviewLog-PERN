@@ -1,6 +1,6 @@
 const Joi = require('joi')
 
-const [ALLOWED_AVATARS] = require('../constants/avatar')
+const editableAvatars = ['default', ...Array.from({ length: 7 }, (_, index) => `avatar_${index + 1}.png`)];
 
 // Update profile validation schema
 exports.updateUserSchema = Joi.object({
@@ -27,10 +27,7 @@ exports.updateUserSchema = Joi.object({
         .integer()
         .optional()
         .empty("")
-        .min(Joi.ref("start_date", { adjust: v => v + 2 }))
-        .messages({
-            "number.min": "End year must be at least 2 years after start year."
-        }),
+        .messages({ "number.base": "End year must be a valid year." }),
 
     branch: Joi.string()
         .optional()
@@ -43,22 +40,8 @@ exports.updateUserSchema = Joi.object({
         .optional()
         .empty(""),
 
-    college_name: Joi.string()
-        .min(2)
-        .max(100)
-        .optional()
-        .empty("")
-        .messages({
-            "string.min": "College name must be at least 2 characters.",
-            "string.max": "College name cannot exceed 100 characters."
-        }),
-
-    avatar_type: Joi.string()
-        .valid("PRESET")
-        .optional()
-        .empty(""),
-
     avatar_key: Joi.string()
+        .valid(...editableAvatars)
         .optional()
         .empty(""),
 

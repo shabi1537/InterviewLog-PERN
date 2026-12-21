@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { useNavigate } from 'react-router-dom'
 
 
@@ -13,17 +13,13 @@ export const CardButton = ({ label, onClick }) => {
         (label === 'Edit Profile' && '/manage-account/edit-profile')
 
 
-    const handleClick = (label) => {
-
-        console.log('button clicked')
-        navigate(`${navigateRoute}`)
-    }
-
     return (
         <>
             <button
+                type="button"
                 className={`hover:cursor-pointer hover:opacity-80 ${['Delete Account', 'Deactivate Account'].includes(label) ? 'text-red-700 font-medium' : ''}`}
-                onClick={['Blocked Accounts', 'Sent Requests'].includes(label) ? onClick : () => handleClick(label)}
+                disabled={!onClick && !navigateRoute}
+                onClick={onClick || (() => navigate(navigateRoute))}
             >
                 {label}
             </button>

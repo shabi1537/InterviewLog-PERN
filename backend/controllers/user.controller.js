@@ -1,4 +1,5 @@
 const { successResponse } = require('../utils/response.utils')
+const { clearAuthCookies } = require('../utils/authCookies')
 
 const { getUserProfileService,
     updateUserProfileService,
@@ -31,19 +32,13 @@ exports.updateUserProfile = async (req, res, next) => {
 
         const userId = req.user.id
 
-        Object.keys(req.body).forEach(key => {
-            if (
-                req.body[key] === "" ||
-                req.body[key] === null ||
-                req.body[key] === undefined
-            ) {
-                delete req.body[key];
-            }
-        });
-
-        const fieldsToUpdate = req.body
-
-
+        const fieldsToUpdate = Object.fromEntries(Object.entries(req.body).filter(([, value]) =>
+            value !== '' && value !== null && value !== undefined));
+        if (!Object.keys(fieldsToUpdate).length) {
+            const error = new Error('Provide at least one profile field to update');
+            error.statusCode = 400;
+            throw error;
+        }
         const updatedUser = await updateUserProfileService(userId, fieldsToUpdate)
 
         return successResponse(res, 200, 'User Profile updated successfully', updatedUser)
@@ -77,6 +72,7 @@ exports.changePassword = async (req, res, next) => {
         const { oldPassword, newPassword } = req.body
 
         await changePasswordService(req.user.id, oldPassword, newPassword);
+        clearAuthCookies(res);
 
         return successResponse(res, 200, 'Password changed successfully');
 
@@ -96,8 +92,7 @@ exports.deactivateAccount = async (req, res, next) => {
         await deactivateAccountService(userId, password);
 
         // Clear cookies
-        res.clearCookie('access_token');
-        res.clearCookie('refresh_token');
+        clearAuthCookies(res);
 
         return successResponse(res, 200, 'Account deactivated successfully');
     } catch (error) {
@@ -116,8 +111,7 @@ exports.deleteAccount = async (req, res, next) => {
         await deleteAccountService(userId, password)
 
         // Clear cookies
-        res.clearCookie('access_token');
-        res.clearCookie('refresh_token');
+        clearAuthCookies(res);
 
         return successResponse(res, 200, 'Account deleted successfully');
 

@@ -7,13 +7,13 @@ exports.getUserProfileService = async (id) => {
 
     const userProile = await User.findByPk(id, {
         attributes: [
-            'id', 'full_name', 'branch', 'stream', 'start_date', 'end_date', 'role','avatar_key'
+            'id', 'full_name', 'email', 'branch', 'stream', 'start_date', 'end_date', 'role', 'avatar_key'
         ],
         include: [
             {
                 model: College,
                 as: 'college',
-                attributes: ['id', 'name']
+                attributes: ['id', 'name', 'state_name', 'district_name', 'institution_category']
             }
         ],
     })
@@ -52,6 +52,15 @@ exports.updateUserProfileService = async (userId, fieldsToUpdate) => {
 
     if (filteredData.avatar_key) {
         filteredData.avatar_type = 'PRESET';
+    }
+
+    const current = user.get({ plain: true })
+    const startYear = Number(filteredData.start_date ?? current.start_date)
+    const endYear = Number(filteredData.end_date ?? current.end_date)
+    if (!Number.isInteger(startYear) || !Number.isInteger(endYear) || endYear < startYear + 2) {
+        const err = new Error('End year must be at least two years after start year')
+        err.statusCode = 400
+        throw err
     }
 
     await user.update(filteredData)

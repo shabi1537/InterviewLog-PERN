@@ -1,21 +1,24 @@
 import React, { useState } from 'react'
 import { useChangePasswordMutation } from '../../../services/userApi'
+import { useNavigate } from 'react-router-dom'
 
 export const ChangePassword = () => {
 
     const [oldPassword, setOldPassword] = useState('')
     const [newPassword, setNewPassword] = useState('')
     const [showPassword, setShowPassword] = useState(false)
+    const [feedback, setFeedback] = useState('')
+    const navigate = useNavigate()
 
-    const [changePassword, { isLoading, error, data }] = useChangePasswordMutation()
+    const [changePassword, { isLoading }] = useChangePasswordMutation()
 
     const handleSubmit = async (e) => {
-        console.log('insise change password')
-
         e.preventDefault()
-
+        if (isLoading) return
+        setFeedback('')
         if (oldPassword === newPassword) {
-            console.log('old and new password must be different')
+            setFeedback('New password must be different from the old password.')
+            return
         }
 
         const payload = {
@@ -24,13 +27,9 @@ export const ChangePassword = () => {
 
         try {
             await changePassword(payload).unwrap()
+            navigate('/login', { replace: true, state: { notice: 'Password changed. Please sign in again.' } })
         } catch (err) {
-            if (err?.data?.message) {
-                alert(err.data.message);
-                console.warn('Password change failed', err?.status)
-            } else {
-                console.warn('Password change failed', err?.status)
-            }
+            setFeedback(err?.data?.errors?.join(' ') || err?.data?.message || 'Could not change password.')
         }
     }
 
@@ -39,6 +38,7 @@ export const ChangePassword = () => {
             <div className="bg-white shadow-md rounded-xl w-full max-w-md py-12 px-6 border border-gray-100">
 
                 <h1 className='text-2xl font-bold text-center mb-8'>Change Password </h1>
+                {feedback && <p role="alert" className="mb-4 text-red-600">{feedback}</p>}
 
                 <form onSubmit={handleSubmit} className='grid grid-cols-1 gap-6'>
 
@@ -48,7 +48,7 @@ export const ChangePassword = () => {
                         </label>
                         <input
                             id='oldpassword'
-                            type="text"
+                            type={showPassword ? 'text' : 'password'}
                             value={oldPassword}
                             name='oldPassword'
                             placeholder='....'
@@ -80,8 +80,8 @@ export const ChangePassword = () => {
                             <input
                                 id='showpassword'
                                 type="checkbox"
-                                value={showPassword}
-                                onClick={() => setShowPassword(prev => !prev)}
+                                checked={showPassword}
+                                onChange={() => setShowPassword(prev => !prev)}
                             />
                         </div>
                     </div>
@@ -90,8 +90,9 @@ export const ChangePassword = () => {
 
                     <button
                         type='submit'
+                        disabled={isLoading}
                         className='bg-blue-600 text-white py-2 mt-2 rounded-xl hover:cursor-pointer hover:bg-blue-500 transition font-medium shadow-md'>
-                        Submit
+                        {isLoading ? 'Changing...' : 'Submit'}
                     </button>
 
                 </form>

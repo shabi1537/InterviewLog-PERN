@@ -10,11 +10,16 @@ export const RequestsModal = ({ close }) => {
 
     const navigate = useNavigate()
     const [actionError, setActionError] = React.useState('')
+    const [actionSuccess, setActionSuccess] = React.useState('')
     const [accept, { isLoading: accepting }] = useAcceptFriendRequestMutation()
     const [reject, { isLoading: rejecting }] = useRejectFriendRequestMutation()
     const run = async (action, id) => {
         setActionError('')
-        try { await action(id).unwrap() }
+        setActionSuccess('')
+        try {
+            await action(id).unwrap()
+            setActionSuccess(action === accept ? 'Request accepted.' : 'Request rejected.')
+        }
         catch (error) { setActionError(error?.data?.message || 'Request action failed') }
     }
 
@@ -54,6 +59,7 @@ export const RequestsModal = ({ close }) => {
                     {/* FRIENDS LIST */}
                     {isError && <p role="alert">Could not load requests.</p>}
                     {actionError && <p role="alert">{actionError}</p>}
+                    {actionSuccess && <p role="status">{actionSuccess}</p>}
                     <div className="max-h-82 overflow-y-auto px-2">
                         {!isLoading && pendingRequests?.data?.length === 0 ? (
                             <div className="flex flex-col items-center justify-center text-center gap-4 py-8">

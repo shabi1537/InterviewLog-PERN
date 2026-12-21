@@ -62,6 +62,7 @@ const experienceApi = baseApi.injectEndpoints({
             }),
             invalidatesTags: (result, error) => error ? [] : [
                 { type: 'MyExperiences', id: 'LIST' },
+                'UserStats',
                 { type: 'AdminInterviews', id: 'PENDING' },
             ],
         }),
@@ -74,6 +75,7 @@ const experienceApi = baseApi.injectEndpoints({
             }),
             invalidatesTags: (result, error, { id }) => error ? [] : [
                 { type: 'MyExperiences', id }, { type: 'MyExperiences', id: 'LIST' },
+                'UserStats',
                 { type: 'CollegeExperiences', id }, { type: 'CollegeExperiences', id: 'LIST' },
                 { type: 'AdminInterviews', id: 'PENDING' },
             ],
@@ -86,6 +88,7 @@ const experienceApi = baseApi.injectEndpoints({
             }),
             invalidatesTags: (result, error, id) => error ? [] : [
                 { type: 'MyExperiences', id }, { type: 'MyExperiences', id: 'LIST' },
+                'UserStats',
                 { type: 'CollegeExperiences', id }, { type: 'CollegeExperiences', id: 'LIST' },
                 { type: 'AdminInterviews', id: 'PENDING' },
                 { type: 'AdminInterviews', id: 'APPROVED' },

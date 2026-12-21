@@ -13,9 +13,14 @@ export const BlockedAndSentRequestsModal = ({ label, closeModal, users, error, l
     const [cancel, { isLoading: cancelling }] = useCancelSentFriendRequestMutation()
     const [unblock, { isLoading: unblocking }] = useUnblockUserMutation()
     const [actionError, setActionError] = useState('')
+    const [actionSuccess, setActionSuccess] = useState('')
     const run = async (action, id) => {
         setActionError('')
-        try { await action(id).unwrap() }
+        setActionSuccess('')
+        try {
+            await action(id).unwrap()
+            setActionSuccess(label === 'Blocked' ? 'Account unblocked.' : 'Request cancelled.')
+        }
         catch (error) { setActionError(error?.data?.message || 'Action failed') }
     }
 
@@ -47,6 +52,7 @@ export const BlockedAndSentRequestsModal = ({ label, closeModal, users, error, l
                     {loading && <p>Loading...</p>}
                     {error && <p role="alert">Could not load {label.toLowerCase()}.</p>}
                     {actionError && <p role="alert">{actionError}</p>}
+                    {actionSuccess && <p role="status">{actionSuccess}</p>}
                     <div className="max-h-92 overflow-y-auto px-4 py-6">
 
                         {!loading && !error && users.length === 0 ? (

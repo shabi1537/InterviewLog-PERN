@@ -1,154 +1,82 @@
-import React from "react";
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
-import { UserNavbar } from "../../../components/UserNavbar/UserNavbar";
-import { useSelector } from "react-redux";
-import { ProfileItem } from "../../../components/ProfilePage/ProfileItem";
-import { GridHeaderButton } from "../../../components/ProfilePage/GridHeaderButton";
-import { FriendsModal } from "../../../components/ProfilePage/Friends/FriendsModal";
-import { mockExperiences } from '../../../constants/mockExperiences'
-
-import { MdModeEditOutline } from "react-icons/md";
-import { ExperienceCard } from "../../../components/ExperiencePage/ExperienceCard";
-import { MyExperienceCard } from "../../../components/ProfilePage/MyExperiences/MyExperienceCard";
-import { useGetMyExperiencesQuery } from "../../../services/experienceApi";
-import { UpdateExperienceLoader } from "../../../components/Loader/UpdateExperienceLoader";
-import { ProfilePageExperienceLoader } from "../../../components/Loader/ProfilePageExperienceLoader";
-import { useGetProfileQuery } from "../../../services/userApi";
-import { SignupLoginPageLoader } from "../../../components/Loader/SignupLoginPageLoader";
-import { BallTriangleLoader } from "../../../components/Loader/BallTriangleLoader";
-
+import React, { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { MdModeEditOutline } from 'react-icons/md'
+import { UserNavbar } from '../../../components/UserNavbar/UserNavbar'
+import { ProfileItem } from '../../../components/ProfilePage/ProfileItem'
+import { GridHeaderButton } from '../../../components/ProfilePage/GridHeaderButton'
+import { MyExperienceCard } from '../../../components/ProfilePage/MyExperiences/MyExperienceCard'
+import { ProfilePageExperienceLoader } from '../../../components/Loader/ProfilePageExperienceLoader'
+import { BallTriangleLoader } from '../../../components/Loader/BallTriangleLoader'
+import { useGetMyExperiencesQuery } from '../../../services/experienceApi'
+import { useGetProfileQuery, useGetMyStatsQuery } from '../../../services/userApi'
+import { useGetMyFriendsQuery } from '../../../services/friendshipApi'
 
 export const Me = () => {
-
-  //states
-  const [isPostsOpen, setIsPostsOpen] = useState(true)
-  const [isMyExperiencesOpen, setIsMyExperiencesOpen] = useState(true)
-  const [selectedGridHeader, setSelectedGridHeader] = useState('Posts')
-
-  //constants
-  const gridHeaderItemList = ['Posts', 'Experiences']
-
-  //hooks
-  const navigate = useNavigate();
-
-  //RTK
-  const { data: experiences, isLoading: isExperiencesLoading, isError: experiencesError } = useGetMyExperiencesQuery(undefined, {
+  const [selectedGridHeader, setSelectedGridHeader] = useState('Experiences')
+  const navigate = useNavigate()
+  const profile = useGetProfileQuery()
+  const stats = useGetMyStatsQuery(undefined, { refetchOnMountOrArgChange: true })
+  const friends = useGetMyFriendsQuery()
+  const experiences = useGetMyExperiencesQuery(undefined, {
     skip: selectedGridHeader !== 'Experiences',
-  });
+  })
+  const user = profile.data?.data
+  const counts = stats.data?.data
 
-  const {data: userData, isLoading: userLoading, error:userError} = useGetProfileQuery()
+  if (profile.isLoading) return <BallTriangleLoader />
 
-
-  //functions
-  const handleGridBar = (id) => {
-    console.log(id)
-    if (id === 'Posts') {
-      setSelectedGridHeader('Posts')
-      setIsPostsOpen(true)
-      setIsMyExperiencesOpen(false)
-    }
-    else if (id === 'Experiences') {
-      setSelectedGridHeader('Experiences')
-      setIsMyExperiencesOpen(true)
-      setIsPostsOpen(false)
-      handleExpClick()
-    }
-
-
-  }
-
-  const handleExpClick = () => {
-    console.log(experiences)
-  }
-
-  
-  if (userLoading){
-    return <BallTriangleLoader/>
-  }
-
-  return (
-    <>
-      {/* Navbar */}
-      <UserNavbar />
-
-      {/* Main Profile Section */}
-      <main className="min-h-screen bg-gray-50 pt-24 px-25">
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-20">
-
-          <div className="flex flex-col w-xs items-center gap-2 h-120 bg-white shadow-lg rounded-md p-5 border border-gray-100">
-
-            <img
-              src={`/avatars/${userData?.data?.avatar_key || 'default.png'}`}
-              alt="Profile Avatar"
-              className="h-32 w-32 rounded-full object-cover shadow-md"
-            />
-
-
-            <div className="text-2xl font-medium text-gray-800">{userData?.data?.full_name ?? ''}</div>
-
-            <button onClick={() => navigate('/manage-account/edit-profile')} className="flex justify-center items-center gap-1 mb-3 hover:bg-blue-400 cursor-pointer bg-blue-500 py-1 px-7 rounded-3xl text-white font-medium">
-              <div>Edit Profile</div>
-              <div><MdModeEditOutline /></div>
+  return <>
+    <UserNavbar />
+    <main className="min-h-screen bg-gray-50 pt-24 px-4 md:px-10 pb-10">
+      {profile.isError || !user ? <p role="alert">Could not load your profile. Please refresh.</p> :
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-6xl mx-auto">
+          <section className="flex flex-col w-full max-w-sm items-center gap-2 bg-white shadow-lg rounded-md p-5 border border-gray-100">
+            <img src={`/avatars/${user.avatar_key?.endsWith('.png') ? user.avatar_key : `${user.avatar_key || 'default'}.png`}`}
+              alt="Profile Avatar" className="h-32 w-32 rounded-full object-cover shadow-md" />
+            <h1 className="text-2xl font-medium text-gray-800">{user.full_name}</h1>
+            <button type="button" onClick={() => navigate('/manage-account/edit-profile')}
+              className="flex justify-center items-center gap-1 mb-3 hover:bg-blue-400 bg-blue-500 py-1 px-7 rounded-3xl text-white font-medium">
+              Edit Profile <MdModeEditOutline />
             </button>
+            <ProfileItem label="Email" value={user.email} />
+            <ProfileItem label="College" value={user.college?.name} />
+            <ProfileItem label="District" value={user.college?.district_name} />
+            <ProfileItem label="State" value={user.college?.state_name} />
+            <ProfileItem label="Branch" value={user.branch} />
+            <ProfileItem label="Specialization" value={user.stream} />
+            <ProfileItem label="Start Year" value={user.start_date} />
+            <ProfileItem label="End Year" value={user.end_date} />
+            <ProfileItem label="Role" value={user.role} />
+            <button type="button" onClick={() => navigate('/friends')} className="text-blue-700 underline mt-3">
+              Friends: {friends.isLoading ? 'Loading...' : friends.isError ? 'Unavailable' : friends.data?.data?.length ?? 0}
+            </button>
+          </section>
 
-            <ProfileItem label="Email" value={userData?.data?.email} />
-            <ProfileItem label="Branch" value={userData?.data?.branch} />
-            <ProfileItem label="Specialization" value={userData?.data?.stream} />
-            <ProfileItem label="Start Year" value={userData?.data?.start_date} />
-            <ProfileItem label="End Year" value={userData?.data?.end_date} />
-
-            <div className="flex flex-col md:flex-row gap-8 items-center md:items-start">
-              {/* Avatar */}
-
-
-              {/* User Info */}
-              <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-6">
-
-              </div>
+          <div className="flex flex-col items-center w-full gap-5 border-t border-gray-300 pt-4">
+            <section className="w-full bg-white rounded-xl shadow p-4" aria-label="Interview statistics">
+              <h2 className="font-semibold mb-3">Interview statistics</h2>
+              {stats.isLoading ? <p>Loading statistics...</p> : stats.isError || !counts ?
+                <p role="alert">Could not load interview statistics.</p> : <>
+                  <ProfileItem label="Total" value={counts.total} />
+                  <ProfileItem label="Approved" value={counts.approved} />
+                  <ProfileItem label="Pending" value={counts.pending} />
+                  <ProfileItem label="Rejected" value={counts.rejected} />
+                </>}
+            </section>
+            <div className="w-full flex justify-center gap-8" role="tablist" aria-label="Profile content">
+              {['Posts', 'Experiences'].map((item) => <GridHeaderButton key={item} label={item}
+                onClick={() => setSelectedGridHeader(item)} selectedGridHeader={selectedGridHeader} />)}
             </div>
-
-
-            <div className="bg-red-500 mt-20 text-center">
-              {userData?.data?.role}
-            </div>
+            {selectedGridHeader === 'Posts' && <p>No profile posts are available.</p>}
+            {selectedGridHeader === 'Experiences' && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+              {experiences.isLoading ? <ProfilePageExperienceLoader w="60" h="60" /> :
+                experiences.isError ? <p role="alert">Could not load your experiences.</p> :
+                (experiences.data?.data ?? []).length === 0 ? <p>No interview experiences yet.</p> :
+                experiences.data.data.map((exp) => <MyExperienceCard
+                  onClick={() => navigate(`/experience/${exp.id}`)} key={exp.id} experience={exp} />)}
+            </div>}
           </div>
-
-
-
-          <div className="flex flex-col items-center w-full max-w-xl gap-4 p-3 border-t border-gray-300">
-
-            <div className=" w-full flex justify-center gap-14 md:gap-32">
-
-              {gridHeaderItemList.map((item, idx) => {
-                return <GridHeaderButton
-                  key={idx} label={item}
-                  onClick={() => handleGridBar(`${item}`)}
-                  selectedGridHeader={selectedGridHeader}
-                />
-              })}
-            </div>
-
-            {selectedGridHeader === 'Experiences' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
-                {isExperiencesLoading ? (
-                  <ProfilePageExperienceLoader w='60' h='60' />
-                ) : experiencesError ? <p role="alert">Could not load your experiences.</p> :
-                (experiences?.data ?? []).length === 0 ? <p>No interview experiences yet.</p> : (
-                  experiences.data.map((exp) => (
-                    <MyExperienceCard onClick={() => navigate(`/experience/${exp.id}`)} key={exp.id} experience={exp} />
-                  ))
-                )}
-              </div>
-            )}
-
-          </div>
-        </div>
-
-
-      </main>
-    </>
-  );
-};
-
+        </div>}
+    </main>
+  </>
+}

@@ -1,24 +1,23 @@
 import React, { useState } from 'react'
 import { useDeleteAccountMutation } from '../../../services/userApi'
+import { useNavigate } from 'react-router-dom'
 
 export const DeleteAccount = () => {
 
     const [password, setPassword] = useState('')
-    const [deleteUser, { isLoading, error, data }] = useDeleteAccountMutation()
+    const [error, setError] = useState('')
+    const navigate = useNavigate()
+    const [deleteUser, { isLoading }] = useDeleteAccountMutation()
 
     const handleSubmit = async(e) => {
         e.preventDefault()
-        await deleteUser(password).unwrap()
-
+        if (isLoading) return
+        setError('')
         try {
-            
+            await deleteUser(password).unwrap()
+            navigate('/login', { replace: true, state: { notice: 'Account deleted.' } })
         } catch (err) {
-            if(err?.data?.message){
-                console.warn('Account deletion failed', err?.status)
-            }
-            else{
-                console.warn('Account deletion failed', err?.status)
-            }
+            setError(err?.data?.message || 'Could not delete account.')
         }
     }
 
@@ -28,6 +27,7 @@ export const DeleteAccount = () => {
             <div className="bg-white shadow-md rounded-xl w-full max-w-md py-12 px-6 border border-gray-100">
 
                 <h2 className="text-2xl font-bold text-center mb-8">Delete Your Account</h2>
+                {error && <p role="alert" className="text-red-600 mb-4">{error}</p>}
 
                 <form onSubmit={handleSubmit} className="grid grid-cols-1 gap-6">
                     {/* password */}
@@ -51,9 +51,10 @@ export const DeleteAccount = () => {
                     {/* Submit Button */}
                     <button
                         type="submit"
+                        disabled={isLoading}
                         className="bg-red-600 text-white py-2 mt-2 rounded-xl hover:cursor-pointer hover:bg-red-500 transition font-medium shadow-md"
                     >
-                        Delete
+                        {isLoading ? 'Deleting...' : 'Delete'}
                     </button>
                 </form>
 
