@@ -3,7 +3,7 @@ import { RxCross1 } from "react-icons/rx";
 
 import { useNavigate } from 'react-router-dom';
 import { useGetPendingFriendRequestsQuery, useAcceptFriendRequestMutation, useRejectFriendRequestMutation } from '../../../services/friendshipApi';
-import { BallTriangleLoader } from '../../Loader/BallTriangleLoader';
+import { avatarUrl } from '../../../utils/avatar';
 
 
 export const RequestsModal = ({ close }) => {
@@ -28,11 +28,6 @@ export const RequestsModal = ({ close }) => {
         refetchOnMountOrArgChange: true
     });
 
-    if (isLoading) {
-        return <BallTriangleLoader/>
-    }
-
-
     return (
         <>
             {/* BACKDROP */}
@@ -41,6 +36,7 @@ export const RequestsModal = ({ close }) => {
                 {/* MODAL WRAPPER */}
                 <div
                     onClick={e => e.stopPropagation()}
+                    role="dialog" aria-modal="true" aria-label="Pending requests"
                     className="z-[90] relative w-full max-w-md bg-white rounded-2xl shadow-2xl animate-scaleIn overflow-hidden">
 
                     {/* HEADER */}
@@ -49,6 +45,7 @@ export const RequestsModal = ({ close }) => {
 
                         {/* CLOSE ICON */}
                         <button
+                            type="button" aria-label="Close requests"
                             onClick={close}
                             className="absolute right-2 top-3 p-2 cursor-pointer rounded-full hover:bg-gray-100 transition"
                         >
@@ -57,6 +54,7 @@ export const RequestsModal = ({ close }) => {
                     </div>
 
                     {/* FRIENDS LIST */}
+                    {isLoading && <p>Loading requests...</p>}
                     {isError && <p role="alert">Could not load requests.</p>}
                     {actionError && <p role="alert">{actionError}</p>}
                     {actionSuccess && <p role="status">{actionSuccess}</p>}
@@ -81,13 +79,13 @@ export const RequestsModal = ({ close }) => {
                         ) : (pendingRequests?.data.map((item) => (
                             <div
                                 key={item.id}
-                                onClick={() => navigate(`/user/${item.sender?.id}`)}
-                                className="group flex items-center justify-between gap-3 px-3 py-3 rounded-xl hover:bg-gray-100 transition cursor-pointer"
+                                className="group flex items-center justify-between gap-3 px-3 py-3 rounded-xl hover:bg-gray-100 transition"
                             >
                                 {/* LEFT: AVATAR + INFO */}
-                                <div className="flex items-center gap-3">
+                                <button type="button" onClick={() => { close(); navigate(`/user/${item.sender?.id}`) }}
+                                    className="flex items-center gap-3 text-left">
                                     <img
-                                        src={`/avatars/${item.sender?.avatar_key}`}
+                                        src={avatarUrl(item.sender?.avatar_key)}
                                         alt={item.sender?.full_name}
                                         className="w-12 h-12 rounded-full object-cover ring-2 ring-gray-200 group-hover:ring-indigo-400 transition"
                                     />
@@ -100,17 +98,17 @@ export const RequestsModal = ({ close }) => {
                                             {item.sender?.branch}
                                         </span>
                                     </div>
-                                </div>
+                                </button>
 
                                 {/* RIGHT: ACTION */}
-                                <button
-                                    onClick={(e) => { e.stopPropagation(); run(accept, item.id) }}
+                                <button type="button"
+                                    onClick={() => run(accept, item.id)}
                                     disabled={accepting || rejecting}
                                     className="px-4 py-1.5 cursor-pointer text-sm font-medium text-white rounded-full bg-indigo-500 hover:bg-indigo-400 active:scale-95 transition"
                                 >
                                     Confirm
                                 </button>
-                                <button type="button" disabled={accepting || rejecting} onClick={(e) => { e.stopPropagation(); run(reject, item.id) }}>Reject</button>
+                                <button type="button" disabled={accepting || rejecting} onClick={() => run(reject, item.id)}>Reject</button>
                             </div>
                         )))}
                     </div>

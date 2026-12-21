@@ -1,10 +1,30 @@
-const { Op } = require('sequelize')
+const { Op, literal } = require('sequelize')
 const db = require('../models')
 const { User, College, Interview } = db
 
 const { encodeCursor, decodeCursor } = require('../utils/cursor.util')
 
 const ADMIN_USER_FIELDS = ['id', 'full_name', 'email', 'role', 'is_active', 'college_id', 'createdAt'];
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const PRECISE_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
+const MODERATION_TIMESTAMP = literal(`to_char("created_at" AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`);
+
+const moderationCursor = (cursor) => {
+    const payload = decodeCursor(cursor);
+    const createdAt = payload.createdAt;
+    if (typeof createdAt !== 'string' || !PRECISE_TIMESTAMP.test(createdAt) ||
+        Number.isNaN(new Date(createdAt).getTime()) ||
+        typeof payload.id !== 'string' || !UUID.test(payload.id)) {
+        const error = new Error('Invalid moderation cursor');
+        error.statusCode = 400;
+        throw error;
+    }
+    return { createdAt, id: payload.id };
+};
+
+const exactTimestamp = (row) => row.get('cursor_created_at');
+const hideCursorTimestamp = (rows) => rows.forEach(row => row.set('cursor_created_at', undefined));
 
 exports.getAllUsersService = async (limit = 10, cursor) => {
     const where = {};
@@ -49,8 +69,6 @@ exports.getAllUsersService = async (limit = 10, cursor) => {
 
 exports.getPendingExperiencesService = async (limit, cursor) => {
 
-    console.log('limit -> ', limit, 'cursor -> ', cursor)
-
     const safeLimit = Math.min(Math.max(limit || 10, 1), 50)
 
     const whereClause = {
@@ -59,29 +77,19 @@ exports.getPendingExperiencesService = async (limit, cursor) => {
 
     if (cursor) {
 
-        const payload = decodeCursor(cursor)
-
-        if (!payload.createdAt) {
-            const error = new Error('Cursor missing createdAt')
-            error.statusCode = 400
-            throw error
-        }
-
-        const cursorDate = new Date(payload.createdAt)
-        if (isNaN(cursorDate.getTime())) {
-            const error = new Error('Invalid cursor createdAt')
-            error.statusCode = 400
-            throw error
-        }
-
-        whereClause.created_at = { [Op.lt]: cursorDate }
+        const { createdAt, id } = moderationCursor(cursor)
+        whereClause[Op.or] = [
+            { created_at: { [Op.lt]: createdAt } },
+            { created_at: createdAt, id: { [Op.lt]: id } },
+        ]
 
     }
 
     let experiences = await Interview.findAll({
+        attributes: { include: [[MODERATION_TIMESTAMP, 'cursor_created_at']] },
         where: whereClause,
         limit: safeLimit + 1,
-        order: [['created_at', 'DESC']],
+        order: [['created_at', 'DESC'], ['id', 'DESC']],
     })
 
     const hasNextPage = experiences.length > safeLimit
@@ -91,9 +99,12 @@ exports.getPendingExperiencesService = async (limit, cursor) => {
     }
 
     const nextCursor = hasNextPage && experiences.length > 0 ?
-        encodeCursor({ createdAt: experiences[experiences.length - 1].createdAt.toISOString() })
+        encodeCursor({ createdAt: exactTimestamp(experiences[experiences.length - 1]),
+            id: experiences[experiences.length - 1].id })
         : null
 
+
+    hideCursorTimestamp(experiences)
 
     return {
         experiences,
@@ -117,29 +128,19 @@ exports.getApprovedExperiencesService = async (limit, cursor) => {
 
     if (cursor) {
 
-        const payload = decodeCursor(cursor)
-
-        if (!payload.createdAt) {
-            const error = new Error('Cursor missing createdAt')
-            error.statusCode = 400
-            throw error
-        }
-
-        const cursorDate = new Date(payload.createdAt)
-        if (isNaN(cursorDate.getTime())) {
-            const error = new Error('Invalid cursor createdAt')
-            error.statusCode = 400
-            throw error
-        }
-
-        whereClause.created_at = { [Op.lt]: cursorDate }
+        const { createdAt, id } = moderationCursor(cursor)
+        whereClause[Op.or] = [
+            { created_at: { [Op.lt]: createdAt } },
+            { created_at: createdAt, id: { [Op.lt]: id } },
+        ]
 
     }
 
     let experiences = await Interview.findAll({
+        attributes: { include: [[MODERATION_TIMESTAMP, 'cursor_created_at']] },
         where: whereClause,
         limit: safeLimit + 1,
-        order: [['created_at', 'DESC']],
+        order: [['created_at', 'DESC'], ['id', 'DESC']],
     })
 
     const hasNextPage = experiences.length > safeLimit
@@ -149,9 +150,12 @@ exports.getApprovedExperiencesService = async (limit, cursor) => {
     }
 
     const nextCursor = hasNextPage && experiences.length > 0 ?
-        encodeCursor({ createdAt: experiences[experiences.length - 1].createdAt.toISOString() })
+        encodeCursor({ createdAt: exactTimestamp(experiences[experiences.length - 1]),
+            id: experiences[experiences.length - 1].id })
         : null
 
+
+    hideCursorTimestamp(experiences)
 
     return {
         experiences,
@@ -174,29 +178,19 @@ exports.getRejectedExperiencesService = async (limit, cursor) => {
 
     if (cursor) {
 
-        const payload = decodeCursor(cursor)
-
-        if (!payload.createdAt) {
-            const error = new Error('Cursor missing createdAt')
-            error.statusCode = 400
-            throw error
-        }
-
-        const cursorDate = new Date(payload.createdAt)
-        if (isNaN(cursorDate.getTime())) {
-            const error = new Error('Invalid cursor createdAt')
-            error.statusCode = 400
-            throw error
-        }
-
-        whereClause.created_at = { [Op.lt]: cursorDate }
+        const { createdAt, id } = moderationCursor(cursor)
+        whereClause[Op.or] = [
+            { created_at: { [Op.lt]: createdAt } },
+            { created_at: createdAt, id: { [Op.lt]: id } },
+        ]
 
     }
 
     let experiences = await Interview.findAll({
+        attributes: { include: [[MODERATION_TIMESTAMP, 'cursor_created_at']] },
         where: whereClause,
         limit: safeLimit + 1,
-        order: [['created_at', 'DESC']],
+        order: [['created_at', 'DESC'], ['id', 'DESC']],
     })
 
     const hasNextPage = experiences.length > safeLimit
@@ -206,9 +200,12 @@ exports.getRejectedExperiencesService = async (limit, cursor) => {
     }
 
     const nextCursor = hasNextPage && experiences.length > 0 ?
-        encodeCursor({ createdAt: experiences[experiences.length - 1].createdAt.toISOString() })
+        encodeCursor({ createdAt: exactTimestamp(experiences[experiences.length - 1]),
+            id: experiences[experiences.length - 1].id })
         : null
 
+
+    hideCursorTimestamp(experiences)
 
     return {
         experiences,

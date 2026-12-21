@@ -5,11 +5,11 @@ import { NavLink, useNavigate } from "react-router-dom";
 import { useLogoutMutation } from "../../services/authApi";
 import { useSelector } from "react-redux";
 import { LogoutModal } from "./SideBar/LogoutModal";
-import { AsideBar } from "./SideBar/AsideBar";
 import { SidebarItem } from "./SideBar/SidebarItem";
 import { FriendsModal } from "../ProfilePage/Friends/FriendsModal";
 import { RequestsModal } from "./SideBar/RequestsModal";
 import { useGetConversationsQuery } from '../../services/chatApi';
+import { avatarUrl } from '../../utils/avatar';
 
 
 
@@ -17,7 +17,6 @@ export const UserNavbar = () => {
     const [isAsideBarOpen, setIsAsideBarOpen] = useState(false);
     const [isFriendListOpen, setIsFriendListOpen] = useState(false)
     const [isRequestsListOpen, setIsRequestsListOpen] = useState(false)
-    const [isDeleteAccountModalOpen, setIsDeleteAccountModalOpen] = useState(false);
     const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
 
     const navigate = useNavigate();
@@ -34,19 +33,22 @@ export const UserNavbar = () => {
 
 
                 <nav className="flex items-center md:gap-8 gap-2 tracking-wide mr-3">
-                    <Buttons text="/navbar/home4.png" to="/" />
-                    {user.role === 'ADMIN' && <Buttons text='/navbar/dashboard.png' to='/admin/dashboard'/>}
-                    <Buttons text="/navbar/exp4.png" to="/my-college-experiences" />
+                    <Buttons text="/navbar/home4.png" to="/" ariaLabel="Home" />
+                    {user?.role === 'ADMIN' && <Buttons text='/navbar/dashboard.png' to='/admin/dashboard' ariaLabel="Admin dashboard" />}
+                    <Buttons text="/navbar/exp4.png" to="/my-college-experiences" ariaLabel="College experiences" />
                     <div className="relative">
-                        <Buttons text="/navbar/send1.png" to="/inbox" />
+                        <Buttons text="/navbar/send1.png" to="/inbox" ariaLabel="Inbox" />
                         {unreadCount > 0 && <span aria-label={`${unreadCount} unread messages`} className="absolute -top-2 -right-2 rounded-full bg-blue-600 text-white text-xs px-1">{unreadCount}</span>}
                     </div>
-                    <button onClick={() => setIsFriendListOpen(prev => !prev)} className='rounded-lg transition cursor-pointer hover:bg-gray-200 hover:shadow-md p-1 '>
+                    <button type="button" aria-label="Friends" aria-expanded={isFriendListOpen} onClick={() => setIsFriendListOpen(prev => !prev)} className='rounded-lg transition cursor-pointer hover:bg-gray-200 hover:shadow-md p-1 '>
                         <img className="h-7 w-7" src={'/navbar/friends.png'} alt="" />
                     </button>
 
                     {/* Burger Menu */}
                     <button
+                        type="button"
+                        aria-label="Open menu"
+                        aria-expanded={isAsideBarOpen}
                         onClick={() => setIsAsideBarOpen(true)}
                         className="p-1 rounded-xl hover:bg-gray-100 cursor-pointer transition"
                     >
@@ -80,6 +82,7 @@ export const UserNavbar = () => {
 
             {/* SIDEBAR */}
             <aside
+                role="dialog" aria-label="Menu" aria-hidden={!isAsideBarOpen} inert={!isAsideBarOpen}
                 className={`fixed top-0 right-0 h-full w-72 bg-white shadow-xl z-60 transform transition-transform duration-300 ${isAsideBarOpen ? "translate-x-0" : "translate-x-full"}`}
             >
 
@@ -88,19 +91,21 @@ export const UserNavbar = () => {
 
                     <div className="flex  items-center gap-3">
                         <img
-                            src={`/avatars/${user?.avatar_key || "default.png"}`}
+                            src={avatarUrl(user?.avatar_key)}
                             alt="User Avatar"
                             className="h-13 w-13 rounded-full object-cover border border-gray-300"
                         />
 
                         <span className="text-sm font-semibold text-gray-800">
-                            {user.full_name}
+                            {user?.full_name}
                         </span>
                     </div>
 
 
 
                     <button
+                        type="button"
+                        aria-label="Close menu"
                         onClick={() => setIsAsideBarOpen(false)}
                         className="px-2 py-1 rounded hover:bg-gray-100"
                     >

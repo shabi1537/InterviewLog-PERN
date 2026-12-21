@@ -1,6 +1,4 @@
 import React from "react";
-import { Buttons } from "../../components/Navbar/Buttons";
-import { Logo } from "../../components/Navbar/Logo";
 import { HeroSection } from "./HeroSection";
 import { CompanyLogos } from "./CompanyLogos";
 import { HeroSectionTwo } from "./HeroSectionTwo";
@@ -27,17 +25,17 @@ export const Home = () => {
       <HeroSection />
       <CompanyLogos />
 
-      <div className="flex items-center justify-center tracking-wider p-10 bg-zinc-800">
-        <p className="font-script text-4xl text-white mr-8">
-          Wanna Share Your Experience</p>
+      <div className="flex flex-col sm:flex-row items-center justify-center gap-5 tracking-wider p-10 bg-zinc-800">
+        <p className="font-script text-4xl text-white">
+          Want to share your experience?</p>
           {isAuthenticated ?
-          <NavLink to='/submit-experience' className={'bg-blue-600 text-1xl hover:bg-blue-500 transition text-white rounded-4xl p-4 pt-2 pb-2'}> Click Here</NavLink> : 
+          <NavLink to='/post-experience' className={'bg-blue-600 hover:bg-blue-500 transition text-white rounded-4xl p-4 pt-2 pb-2'}>Post Experience</NavLink> :
           <NavLink to='/login' className={'bg-blue-600 text-1xl hover:bg-blue-500 transition text-white rounded-4xl p-4 pt-2 pb-2'}> Log In</NavLink> }
         
       </div>
 
       <HeroSectionTwo />
-      <Footer href='/contact-us' />
+      <Footer />
 
     </>
   );

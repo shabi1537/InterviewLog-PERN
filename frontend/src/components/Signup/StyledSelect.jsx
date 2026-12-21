@@ -25,10 +25,12 @@ export const StyledSelect = ({
   const selectedLabel = options.find((o) => o === value);
 
   return (
-    <div ref={ref} className="relative w-">
+    <div ref={ref} className="relative w-full" onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}>
       {/* SELECT BUTTON */}
       <button
         type="button"
+        aria-label={name}
+        aria-expanded={open}
         onClick={() => setOpen(!open)}
         className={`
           w-full px-3 py-2 text-left text-sm bg-white
@@ -71,21 +73,21 @@ export const StyledSelect = ({
           "
         >
           {options.map((opt) => (
-            <li
-              key={opt}
-              onClick={() => {
+            <li key={opt}>
+              <button type="button" onClick={() => {
                 onChange({
                   target: { name, value: opt },
                 });
                 setOpen(false);
               }}
               className={`
-                px-3 py-2 text-sm cursor-pointer
+                w-full text-left px-3 py-2 text-sm cursor-pointer
                 hover:bg-indigo-50 
                 ${value === opt ? "bg-indigo-100 font-medium" : ""}
               `}
             >
               {opt}
+              </button>
             </li>
           ))}
         </ul>

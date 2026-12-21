@@ -31,8 +31,8 @@ export const HeroSectionTwo = () => {
           </div>
           <h3 className="text-xl font-medium mb-2">Secure Your Prep</h3>
           <p className="text-gray-600 text-sm">
-            Store and manage your interview journeys privately resume uploads
-            are encrypted and protected.
+            Manage your own interview reports and choose whether to attach a resume.
+            Resume access follows the interview visibility rules.
           </p>
         </div>
 
@@ -57,8 +57,8 @@ export const HeroSectionTwo = () => {
           </div>
           <h3 className="text-xl font-medium mb-2">Track Your Progress</h3>
           <p className="text-gray-600 text-sm">
-            Browse interview reports, see how similar resumes performed, and
-            stay informed with analytics.
+            Track pending, approved and rejected interview reports on your profile.
+            Browse approved experiences from your college.
           </p>
         </div>
 
@@ -83,8 +83,7 @@ export const HeroSectionTwo = () => {
           </div>
           <h3 className="text-xl font-medium mb-2">Share & Collaborate</h3>
           <p className="text-gray-600 text-sm">
-            Support peers, exchange insights, and build together, comments and
-            feedback foster growth.
+            Connect with students at your college and message accepted friends.
           </p>
         </div>
       </div>

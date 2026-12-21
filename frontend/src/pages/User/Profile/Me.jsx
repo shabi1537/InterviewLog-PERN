@@ -1,9 +1,8 @@
-import React, { useState } from 'react'
+import React from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MdModeEditOutline } from 'react-icons/md'
 import { UserNavbar } from '../../../components/UserNavbar/UserNavbar'
 import { ProfileItem } from '../../../components/ProfilePage/ProfileItem'
-import { GridHeaderButton } from '../../../components/ProfilePage/GridHeaderButton'
 import { MyExperienceCard } from '../../../components/ProfilePage/MyExperiences/MyExperienceCard'
 import { ProfilePageExperienceLoader } from '../../../components/Loader/ProfilePageExperienceLoader'
 import { BallTriangleLoader } from '../../../components/Loader/BallTriangleLoader'
@@ -12,15 +11,11 @@ import { useGetProfileQuery, useGetMyStatsQuery } from '../../../services/userAp
 import { useGetMyFriendsQuery } from '../../../services/friendshipApi'
 
 export const Me = () => {
-  const [selectedGridHeader, setSelectedGridHeader] = useState('Experiences')
   const navigate = useNavigate()
   const profile = useGetProfileQuery()
   const stats = useGetMyStatsQuery(undefined, { refetchOnMountOrArgChange: true })
   const friends = useGetMyFriendsQuery()
-  const experiences = useGetMyExperiencesQuery(undefined, {
-    skip: selectedGridHeader !== 'Experiences',
-    refetchOnMountOrArgChange: true,
-  })
+  const experiences = useGetMyExperiencesQuery(undefined, { refetchOnMountOrArgChange: true })
   const user = profile.data?.data
   const counts = stats.data?.data
 
@@ -64,18 +59,14 @@ export const Me = () => {
                   <ProfileItem label="Rejected" value={counts.rejected} />
                 </>}
             </section>
-            <div className="w-full flex justify-center gap-8" role="tablist" aria-label="Profile content">
-              {['Posts', 'Experiences'].map((item) => <GridHeaderButton key={item} label={item}
-                onClick={() => setSelectedGridHeader(item)} selectedGridHeader={selectedGridHeader} />)}
-            </div>
-            {selectedGridHeader === 'Posts' && <p>No profile posts are available.</p>}
-            {selectedGridHeader === 'Experiences' && <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
+            <h2 className="text-xl font-semibold">My experiences</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 w-full">
               {experiences.isLoading ? <ProfilePageExperienceLoader w="60" h="60" /> :
                 experiences.isError ? <p role="alert">Could not load your experiences.</p> :
                 (experiences.data?.data ?? []).length === 0 ? <p>No interview experiences yet.</p> :
                 experiences.data.data.map((exp) => <MyExperienceCard
                   onClick={() => navigate(`/experience/${exp.id}`)} key={exp.id} experience={exp} />)}
-            </div>}
+            </div>
           </div>
         </div>}
     </main>

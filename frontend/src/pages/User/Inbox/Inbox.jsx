@@ -170,7 +170,7 @@ export const Inbox = () => {
             </button>)}
           </div>
         </aside>
-        <section className="bg-white rounded-xl shadow flex flex-col min-h-[65vh]" aria-label="Conversation">
+        <section className="bg-white rounded-xl shadow flex flex-col min-h-[65vh] min-w-0" aria-label="Conversation">
           {!selectedId ? <p className="m-auto text-gray-500">Select a friend to start chatting.</p> : <>
             <header className="border-b p-4 flex justify-between items-center">
               <h2 className="font-semibold">{detailData?.data?.other_user?.full_name || 'Conversation'}</h2>
@@ -189,7 +189,7 @@ export const Inbox = () => {
             {error && <p role="alert" className="px-4 text-red-600">{error}</p>}
             <form onSubmit={send} className="border-t p-4 flex gap-2">
               <input aria-label="Message" value={draft} onChange={event => { setDraft(event.target.value); setPending(null); }}
-                disabled={!!detailError} maxLength={2000} placeholder="Write a message" className="flex-1 border rounded-lg px-3 py-2" />
+                disabled={!!detailError} maxLength={2000} placeholder="Write a message" className="flex-1 min-w-0 border rounded-lg px-3 py-2" />
               <button disabled={sending || !draft.trim() || !connected || !!detailError} type="submit" className="bg-blue-600 text-white px-4 rounded-lg disabled:opacity-50">
                 {sending ? 'Sending...' : pending ? 'Retry' : 'Send'}
               </button>

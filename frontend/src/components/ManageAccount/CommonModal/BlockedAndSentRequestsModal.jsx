@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { RxCross1 } from "react-icons/rx";
 import { useNavigate } from 'react-router-dom';
 import { useCancelSentFriendRequestMutation, useUnblockUserMutation } from '../../../services/friendshipApi'
+import { avatarUrl } from '../../../utils/avatar'
 
 
 
@@ -34,6 +35,7 @@ export const BlockedAndSentRequestsModal = ({ label, closeModal, users, error, l
                 {/* MODAL */}
                 <div
                     onClick={(e) => e.stopPropagation()}
+                    role="dialog" aria-modal="true" aria-label={label}
                     className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl animate-scaleIn overflow-hidden z-[90]"
                 >
                     {/* HEADER */}
@@ -41,6 +43,7 @@ export const BlockedAndSentRequestsModal = ({ label, closeModal, users, error, l
                         <h2 className="text-lg font-semibold">{label}</h2>
 
                         <button
+                            type="button" aria-label={`Close ${label.toLowerCase()}`}
                             onClick={closeModal}
                             className="absolute right-2 top-3 p-2 rounded-full hover:bg-gray-100 transition"
                         >
@@ -96,23 +99,22 @@ export const BlockedAndSentRequestsModal = ({ label, closeModal, users, error, l
                                         key={user.id}
                                         className="flex items-center justify-between px-3 py-3 transition hover:bg-gray-50 rounded-xl"
                                     >
-                                        <div className="flex items-center gap-3 cursor-pointer">
+                                        <button type="button" onClick={() => { closeModal(); navigate(`/user/${user.id}`) }}
+                                            className="flex items-center gap-3 text-left">
                                             <img
-                                                onClick={() => navigate(`/user/${user.id}`)}
-                                                src={`/avatars/${user.avatar_key}`}
+                                                src={avatarUrl(user.avatar_key)}
                                                 alt={user.full_name}
                                                 className="w-12 h-12 rounded-full object-cover"
                                             />
                                             <span
-                                                onClick={() => navigate(`/user/${user.id}`)}
                                                 className="text-sm font-medium text-gray-800"
                                             >
                                                 {user.full_name}
                                             </span>
-                                        </div>
+                                        </button>
 
                                         {label === 'Blocked' && (
-                                            <button
+                                            <button type="button"
                                                 onClick={() => run(unblock, user.id)}
                                                 disabled={unblocking || cancelling}
                                                 className="py-1 shadow-md font-medium text-sm px-3 rounded-xl bg-gray-200 hover:bg-gray-300 transition"
@@ -122,7 +124,7 @@ export const BlockedAndSentRequestsModal = ({ label, closeModal, users, error, l
                                         )}
 
                                         {label === 'Sent Requests' && (
-                                            <button
+                                            <button type="button"
                                                 onClick={() => run(cancel, item.id)}
                                                 disabled={unblocking || cancelling}
                                                 className="py-1 font-medium shadow-md text-sm px-3 rounded-xl bg-gray-200 hover:bg-gray-300 transition"

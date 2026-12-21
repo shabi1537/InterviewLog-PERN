@@ -1,10 +1,11 @@
 import React from "react";
 import { NavLink } from "react-router-dom";
 
-export const Buttons = ({ text, to }) => {
+export const Buttons = ({ text, to, ariaLabel }) => {
   return (
     <NavLink
       to={to}
+      aria-label={ariaLabel}
       className='rounded-lg transition cursor-pointer
          hover:bg-gray-200 hover:shadow-md p-1 '
     >

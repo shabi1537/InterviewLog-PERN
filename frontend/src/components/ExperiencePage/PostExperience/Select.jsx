@@ -27,9 +27,9 @@ export const Select = ({
     );
 
     return (
-        <div ref={ref} className="relative">
+        <div ref={ref} className="relative" onKeyDown={event => { if (event.key === 'Escape') setOpen(false) }}>
             {/* SELECT BUTTON */}
-            <div
+            <button type="button" aria-label={name} aria-expanded={open}
                 onClick={() => setOpen((prev) => !prev)}
                 className={`
                     w-full px-4 py-2 rounded-xl focus:ring-1 focus:ring-gray-300 bg-gray-100
@@ -58,7 +58,7 @@ export const Select = ({
                         d="M19 9l-7 7-7-7"
                     />
                 </svg>
-            </div>
+            </button>
 
             {/* DROPDOWN */}
             {open && (
@@ -70,9 +70,8 @@ export const Select = ({
                     "
                 >
                     {options.map((item) => (
-                        <li
-                            key={item.value}
-                            onClick={(e) => {
+                        <li key={item.value}>
+                            <button type="button" onClick={(e) => {
                                 e.stopPropagation();
                                 onChange({
                                     target: { name, value: item.value },
@@ -80,7 +79,7 @@ export const Select = ({
                                 setOpen(false);
                             }}
                             className={`
-                                px-3 py-2 text-sm cursor-pointer
+                                w-full text-left px-3 py-2 text-sm cursor-pointer
                                 hover:bg-indigo-50 
                                 ${
                                     value === item.value
@@ -90,6 +89,7 @@ export const Select = ({
                             `}
                         >
                             {item.label}
+                            </button>
                         </li>
                     ))}
                 </ul>

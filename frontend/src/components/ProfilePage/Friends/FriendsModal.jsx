@@ -3,12 +3,14 @@ import { RxCross1 } from "react-icons/rx";
 import { useNavigate } from "react-router-dom";
 import { useGetMyFriendsQuery } from "../../../services/friendshipApi";
 import { useOpenChat } from '../../../hooks/useOpenChat';
+import { avatarUrl } from '../../../utils/avatar';
 
 export const FriendsModal = ({ close }) => {
 
     const navigate = useNavigate()
     const { openChat, openingChat } = useOpenChat()
     const [chatError, setChatError] = React.useState('')
+    const [search, setSearch] = React.useState('')
     const message = async id => {
         setChatError('')
         try { await openChat(id); close() }
@@ -18,6 +20,8 @@ export const FriendsModal = ({ close }) => {
     const { data: friendsData, error, isLoading, isFetching } = useGetMyFriendsQuery(undefined, {
         refetchOnMountOrArgChange: true
     })
+    const friends = friendsData?.data ?? []
+    const visibleFriends = friends.filter(friend => friend.full_name?.toLowerCase().includes(search.trim().toLowerCase()))
 
     return (
         <>
@@ -27,6 +31,7 @@ export const FriendsModal = ({ close }) => {
                 {/* MODAL WRAPPER */}
                 <div
                     onClick={e => e.stopPropagation()}
+                    role="dialog" aria-modal="true" aria-label="Friends"
                     className="relative w-full max-w-sm bg-white rounded-2xl shadow-2xl animate-scaleIn overflow-hidden z-[90]">
 
 
@@ -38,6 +43,7 @@ export const FriendsModal = ({ close }) => {
 
                             {/* CLOSE ICON */}
                             <button
+                                type="button" aria-label="Close friends"
                                 onClick={close}
                                 className="absolute right-2 top-3 p-2 cursor-pointer rounded-full hover:bg-gray-100 transition"
                             >
@@ -49,6 +55,9 @@ export const FriendsModal = ({ close }) => {
                         <div className="p-3">
                             <input
                                 type="text"
+                                aria-label="Search friends"
+                                value={search}
+                                onChange={event => setSearch(event.target.value)}
                                 placeholder="Search friends..."
                                 className="w-full px-3 py-2 bg-gray-200 text-sm rounded-xl focus:outline-none focus:bg-gray-100"
                             />
@@ -59,7 +68,7 @@ export const FriendsModal = ({ close }) => {
                         {error && <p role="alert">Could not load friends.</p>}
                         {chatError && <p role="alert">{chatError}</p>}
                         <div className="max-h-82 overflow-y-auto px-2">
-                            {!isLoading && !error && friendsData?.data?.length === 0 ? (
+                            {!isLoading && !error && visibleFriends.length === 0 ? (
                                 <div className="flex flex-col items-center justify-center text-center gap-4 py-8">
 
                                     {/* ICON / IMAGE */}
@@ -71,21 +80,21 @@ export const FriendsModal = ({ close }) => {
 
                                     {/* TITLE */}
                                     <h3 className="text-lg font-semibold text-gray-700">
-                                        No Friends 
+                                        {search ? 'No matching friends' : 'No Friends'}
                                     </h3>
 
 
                                 </div>
-                            ) : (friendsData?.data.map((item) => (
+                            ) : (visibleFriends.map((item) => (
                                 <div
                                     key={item.id}
-                                    onClick={() => navigate(`/user/${item?.id}`)}
-                                    className="group flex items-center justify-between gap-3 px-3 py-3 rounded-xl hover:bg-gray-100 transition cursor-pointer"
+                                    className="group flex items-center justify-between gap-3 px-3 py-3 rounded-xl hover:bg-gray-100 transition"
                                 >
                                     {/* LEFT: AVATAR + INFO */}
-                                    <div className="flex items-center gap-3">
+                                    <button type="button" onClick={() => { close(); navigate(`/user/${item.id}`) }}
+                                        className="flex items-center gap-3 text-left">
                                         <img
-                                            src={`/avatars/${item?.avatar_key}`}
+                                            src={avatarUrl(item?.avatar_key)}
                                         alt={item.full_name}
                                             className="w-12 h-12 rounded-full object-cover ring-2 ring-gray-200 group-hover:ring-indigo-400 transition"
                                         />
@@ -98,7 +107,7 @@ export const FriendsModal = ({ close }) => {
                                                 {item?.branch}
                                             </span>
                                         </div>
-                                    </div>
+                                    </button>
 
                                     {/* RIGHT: ACTION */}
                                     <button

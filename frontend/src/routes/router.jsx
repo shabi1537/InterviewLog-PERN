@@ -31,15 +31,16 @@ import { PostExperience } from "../pages/User/Experiences/PostExperience";
 import { UpdateExperience } from "../pages/User/Experiences/UpdateExperience";
 import { ViewExperience } from "../pages/User/Experiences/ViewExperience";
 import { ErrorPage } from "../pages/404/ErrorPage";
+import ContactUs from "../pages/ContactUs/ContactUs";
 import { UserPage } from "../pages/OtherUser/UserPage";
 import { Dashboard } from "../pages/Admin/Dashboard/Dashboard";
-import { AdminHome } from "../pages/Admin/Home/AdminHome";
 
 
 
 export const router = createBrowserRouter([
 
     { path: '/', element: <Home /> },
+    { path: '/contact-us', element: <ContactUs /> },
 
     //public routes -> only visible when user is not logged in
 

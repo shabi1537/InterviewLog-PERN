@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { UserNavbar } from '../../../../components/UserNavbar/UserNavbar'
 import { useGetMyFriendsQuery, useUnfriendMutation } from '../../../../services/friendshipApi'
 import { useOpenChat } from '../../../../hooks/useOpenChat'
+import { avatarUrl } from '../../../../utils/avatar'
 
 export const MyFriends = () => {
     const { data, isLoading, error } = useGetMyFriendsQuery()
@@ -34,7 +35,7 @@ export const MyFriends = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-7">
                     {data?.data?.map(user => <div key={user.id} className="bg-white p-5 rounded-xl shadow-md flex items-center justify-between">
                         <Link to={`/user/${user.id}`} className="flex items-center gap-4">
-                            <img src={`/avatars/${user.avatar_key || 'default.png'}`} alt="" className="h-14 w-14 rounded-full" />
+                            <img src={avatarUrl(user.avatar_key)} alt="" className="h-14 w-14 rounded-full" />
                             <span>{user.full_name}</span>
                         </Link>
                         <button type="button" disabled={openingChat} onClick={() => message(user.id)} className="text-blue-700 disabled:opacity-50">Message</button>

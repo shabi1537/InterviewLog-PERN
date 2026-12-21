@@ -1,6 +1,7 @@
 import React from "react";
 import { useNavigate } from "react-router-dom";
 import { useGetFriendshipStatusQuery } from "../../services/friendshipApi";
+import { avatarUrl } from '../../utils/avatar';
 
 export const PeopleCard = ({ user, onClick, loading }) => {
 
@@ -15,7 +16,7 @@ export const PeopleCard = ({ user, onClick, loading }) => {
             {/* Left: Avatar + Name + Role */}
             <div className="flex items-center gap-4">
                 <img
-                    src={`/avatars/${user.avatar_key || "default.png"}`}
+                    src={avatarUrl(user.avatar_key)}
                     alt={user.full_name}
                     className="h-16 w-16 rounded-full object-cover border border-gray-300"
                 />

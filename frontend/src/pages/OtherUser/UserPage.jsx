@@ -4,8 +4,6 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { SignupLoginPageLoader } from '../../components/Loader/SignupLoginPageLoader'
 import { useGetSingleCollegePeopleQuery } from '../../services/collegeUsersApi'
 import { ProfileItem } from '../../components/ProfilePage/ProfileItem'
-import { GridHeaderButton } from '../../components/ProfilePage/GridHeaderButton'
-import { AccountLock } from '../../components/OtherUser/AccountLock'
 import { IoPersonAdd } from "react-icons/io5";
 import { GiCrossMark } from "react-icons/gi";
 import { GiCheckMark } from "react-icons/gi";
@@ -17,11 +15,7 @@ export const UserPage = () => {
 
 
     //states
-    const [selectedGridHeader, setSelectedGridHeader] = useState('Posts')
     const [actionError, setActionError] = useState('')
-
-    //constants
-    const gridHeaderItemList = ['Posts', 'Experiences']
 
     //hooks
     const navigate = useNavigate()
@@ -53,17 +47,6 @@ export const UserPage = () => {
 
 
     //functions
-    const handleGridBar = (id) => {
-        if (id === 'Posts') {
-            setSelectedGridHeader('Posts')
-        }
-        else if (id === 'Experiences') {
-            setSelectedGridHeader('Experiences')
-        }
-
-
-    }
-
     const handleAddFriend = () => runAction(() => sendFriendRequest(id))
 
     const handleCancelFriendRequest = () => runAction(() => cancelSentFriendRequest(userData?.data?.friendshipId))
@@ -191,33 +174,12 @@ export const UserPage = () => {
 
                     <div className="flex flex-col items-center w-full max-w-xl gap-4 p-3 border-t border-gray-300">
 
-                        <div className=" w-full flex justify-center gap-14 md:gap-32">
-
-                            {gridHeaderItemList.map((item, idx) => {
-                                return <GridHeaderButton
-                                    key={idx} label={item}
-                                    onClick={() => handleGridBar(`${item}`)}
-                                    selectedGridHeader={selectedGridHeader}
-                                />
-                            })}
-                        </div>
-
-                        {userData?.data?.connectionStatus === 'NONE' && <AccountLock />}
-                        {selectedGridHeader === 'Posts' && userData?.data?.connectionStatus !== 'NONE' &&
-                            <p>No public profile posts are available.</p>}
-
-
-                        {selectedGridHeader === 'Experiences' &&
-                            userData?.data?.connectionStatus === 'ACCEPTED' && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 w-full">
-                                    <p>Approved interviews from your college are available in college experiences.</p>
-                                    <button type="button" onClick={() => navigate('/my-college-experiences')}>
-                                        Browse college experiences
-                                    </button>
-                                </div>
-                            )}
-                        {selectedGridHeader === 'Experiences' && userData?.data?.connectionStatus !== 'ACCEPTED' &&
-                            <p>Interview experiences are available to accepted friends through the college feed.</p>}
+                        <h2 className="text-xl font-semibold">College experiences</h2>
+                        <p>Approved interviews from your college are available in the college feed.</p>
+                        <button type="button" className="text-blue-700 underline"
+                            onClick={() => navigate('/my-college-experiences')}>
+                            Browse college experiences
+                        </button>
 
                     </div>
                 </div>
