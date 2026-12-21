@@ -407,7 +407,7 @@ exports.changePasswordService = async (userId, oldPassword, newPassword) => {
     try {
         //find user
         const user = await User.findByPk(userId, {
-            attributes: ['password'],
+            attributes: ['id', 'password', 'refresh_token'],
             transaction,
             lock: transaction.LOCK.UPDATE
         })
@@ -429,7 +429,13 @@ exports.changePasswordService = async (userId, oldPassword, newPassword) => {
             throw err;
         }
 
+        if (await comparePassword(newPassword, user.password)) {
+            const err = new Error('New password must be different from old password');
+            err.statusCode = 400;
+            throw err;
+        }
         user.password = await hashPassword(newPassword)
+        user.refresh_token = null;
         await user.save({ transaction })
 
         await transaction.commit();

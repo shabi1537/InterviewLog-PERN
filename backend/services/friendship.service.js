@@ -288,12 +288,12 @@ exports.getFriendsListService = async (userId) => {
             {
                 model: User,
                 as: "userOne",
-                attributes: ["id", "full_name", "email", "avatar_key"],
+                attributes: ["id", "full_name", "avatar_key"],
             },
             {
                 model: User,
                 as: "userTwo",
-                attributes: ["id", "full_name", "email", "avatar_key"],
+                attributes: ["id", "full_name", "avatar_key"],
             },
         ],
     });
@@ -336,12 +336,12 @@ exports.getFriendService = async (userId, friendId) => {
             {
                 model: User,
                 as: "userOne",
-                attributes: ["id", "full_name", "email", "avatar_key"],
+                attributes: ["id", "full_name", "avatar_key"],
             },
             {
                 model: User,
                 as: "userTwo",
-                attributes: ["id", "full_name", "email", "avatar_key"],
+                attributes: ["id", "full_name", "avatar_key"],
             },
         ],
     });

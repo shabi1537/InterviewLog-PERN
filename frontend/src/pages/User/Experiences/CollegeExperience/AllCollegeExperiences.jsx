@@ -8,7 +8,8 @@ export const AllCollegeExperiences = () => {
     const navigate = useNavigate()
     const [cursor, setCursor] = useState(undefined)
     const [previous, setPrevious] = useState([])
-    const { data: response, isLoading, isFetching, isError } = useGetAllCollegeExperiencesQuery({ limit: 5, cursor })
+    const { data: response, isLoading, isFetching, isError } = useGetAllCollegeExperiencesQuery(
+        { limit: 5, cursor }, { refetchOnMountOrArgChange: true })
     const experiences = response?.data?.experiences ?? []
     const nextCursor = response?.data?.pagination?.nextCursor
 

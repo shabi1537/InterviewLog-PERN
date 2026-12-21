@@ -8,7 +8,7 @@ const { recoveryRateLimit } = require('../middlewares/recoveryRateLimit.middlewa
 
 const { signupSchema, loginSchema, resendEmailSchema } = require('../validations/auth.validation')
 const {forgotPasswordSchema, resetPasswordSchema} = require('../validations/passwordReset.validation')
-const { changePasswordSchema } = require('../validations/changePassword.validation')
+const { changePasswordSchema } = require('../validations/user.validation')
 
 authRouter.post('/signup', validate(signupSchema), signup)
 authRouter.post('/login', validate(loginSchema), login)

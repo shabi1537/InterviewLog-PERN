@@ -102,3 +102,20 @@ test('friend detail controller forwards route id', async () => {
     assert.deepEqual([...received], [one, two])
     assert.equal(response.code, 200)
 })
+
+test('friend list and detail select only public display fields', async () => {
+    const queries = []
+    const api = service({ friendship: {
+        findAll: async (query) => { queries.push(query); return [] },
+        findOne: async (query) => { queries.push(query); return null },
+    } })
+    assert.equal((await api.getFriendsListService(one)).length, 0)
+    assert.equal(await api.getFriendService(one, two), null)
+    assert.equal(queries.length, 2)
+    for (const query of queries) {
+        assert.equal(query.include.length, 2)
+        for (const association of query.include) {
+            assert.deepEqual([...association.attributes], ['id', 'full_name', 'avatar_key'])
+        }
+    }
+})

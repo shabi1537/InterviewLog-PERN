@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { UserNavbar } from '../../../components/UserNavbar/UserNavbar'
 import { useGetPendingExperiencesQuery, useGetApprovedExperiencesQuery, useGetRejectedExperiencesQuery, useGetSinglePendingExperienceQuery, useApproveExperienceMutation, useRejectExperienceMutation } from '../../../services/adminApi'
+import { apiBaseUrl } from '../../../services/baseApi'
 import { ExperienceCard } from '../../../components/AdminDashboard/PendingExpCard/ExperienceCard'
 
 const TABS = ['PENDING', 'APPROVED', 'REJECTED']
@@ -14,10 +15,14 @@ export const Dashboard = () => {
     const [reason, setReason] = useState(REASONS[0])
     const [actionError, setActionError] = useState('')
     const args = { limit: 10, cursor }
-    const pending = useGetPendingExperiencesQuery(args, { skip: tab !== 'PENDING' })
-    const approved = useGetApprovedExperiencesQuery(args, { skip: tab !== 'APPROVED' })
-    const rejected = useGetRejectedExperiencesQuery(args, { skip: tab !== 'REJECTED' })
-    const detail = useGetSinglePendingExperienceQuery(selectedId, { skip: !selectedId || tab !== 'PENDING' })
+    const pending = useGetPendingExperiencesQuery(args,
+        { skip: tab !== 'PENDING', refetchOnMountOrArgChange: true })
+    const approved = useGetApprovedExperiencesQuery(args,
+        { skip: tab !== 'APPROVED', refetchOnMountOrArgChange: true })
+    const rejected = useGetRejectedExperiencesQuery(args,
+        { skip: tab !== 'REJECTED', refetchOnMountOrArgChange: true })
+    const detail = useGetSinglePendingExperienceQuery(selectedId,
+        { skip: !selectedId || tab !== 'PENDING', refetchOnMountOrArgChange: true })
     const [approve, approveState] = useApproveExperienceMutation()
     const [reject, rejectState] = useRejectExperienceMutation()
     const list = tab === 'PENDING' ? pending : tab === 'APPROVED' ? approved : rejected
@@ -80,11 +85,11 @@ export const Dashboard = () => {
                             {detail.data.data.resume_filename && <div className="mb-4">
                                 <p>Resume: {detail.data.data.resume_filename}</p>
                                 <a className="text-blue-600" target="_blank" rel="noopener noreferrer"
-                                    href={`http://localhost:5000/api/admin/interviews/pending/${encodeURIComponent(selectedId)}/resume`}>
+                                    href={`${apiBaseUrl.replace(/\/+$/, '')}/admin/interviews/pending/${encodeURIComponent(selectedId)}/resume`}>
                                     View Resume
                                 </a>
                                 <a className="text-blue-600 ml-4"
-                                    href={`http://localhost:5000/api/admin/interviews/pending/${encodeURIComponent(selectedId)}/resume?download=1`}>
+                                    href={`${apiBaseUrl.replace(/\/+$/, '')}/admin/interviews/pending/${encodeURIComponent(selectedId)}/resume?download=1`}>
                                     Download Resume
                                 </a>
                             </div>}

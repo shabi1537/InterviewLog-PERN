@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { apiBaseUrl, baseApi } from '../services/baseApi';
+import { baseApi } from '../services/baseApi';
+import { authApi } from '../services/authApi';
 import { disconnectChatSocket, getChatSocket } from '../services/chatSocket';
 
 export function ChatConnectionManager() {
@@ -22,10 +23,9 @@ export function ChatConnectionManager() {
       refreshing = true;
       refreshAttempted = true;
       try {
-        const response = await fetch(`${apiBaseUrl}/auth/refresh`, {
-          method: 'POST', credentials: 'include',
-        });
-        if (response.ok && !cancelled) socket.connect();
+        await dispatch(authApi.endpoints.getMe.initiate(undefined,
+          { forceRefetch: true, subscribe: false })).unwrap();
+        if (!cancelled) socket.connect();
       } catch {
         // The Inbox reports a disconnected state; there is no socket token fallback.
       } finally { refreshing = false; }

@@ -12,6 +12,7 @@ vi.mock('../../../services/experienceApi', () => ({
     useDeleteInterviewExperienceMutation: vi.fn(),
     usePostInterviewExperienceMutation: vi.fn(),
 }))
+vi.mock('../../../services/baseApi', () => ({ apiBaseUrl: 'https://api.example.invalid/v1/api' }))
 vi.mock('../../../components/UserNavbar/UserNavbar', () => ({ UserNavbar: () => <div>Navbar</div> }))
 vi.mock('../../../components/Loader/UpdateExperienceLoader', () => ({ UpdateExperienceLoader: () => <div>Loading</div> }))
 
@@ -35,9 +36,12 @@ describe('interview workflow pages', () => {
         </Routes></MemoryRouter>)
         expect(screen.getByText('Synthetic interview')).toBeTruthy()
         expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull()
-        expect(screen.getByRole('link', { name: 'View Resume' }).getAttribute('href')).toContain('/college/synthetic-id/resume')
-        expect(useGetMySingleExperienceQuery).toHaveBeenCalledWith('synthetic-id', { skip: true })
-        expect(useGetSingleExperienceOfCollegeQuery).toHaveBeenCalledWith('synthetic-id', { skip: false })
+        expect(screen.getByRole('link', { name: 'View Resume' }).getAttribute('href')).toBe(
+            'https://api.example.invalid/v1/api/interview-experiences/college/synthetic-id/resume')
+        expect(useGetMySingleExperienceQuery).toHaveBeenCalledWith('synthetic-id',
+            { skip: true, refetchOnMountOrArgChange: true })
+        expect(useGetSingleExperienceOfCollegeQuery).toHaveBeenCalledWith('synthetic-id',
+            { skip: false, refetchOnMountOrArgChange: true })
     })
 
     it('navigates to owner detail after a successful submission', async () => {

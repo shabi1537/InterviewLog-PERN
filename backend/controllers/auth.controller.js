@@ -156,6 +156,7 @@ exports.changePassword = async (req, res, next) => {
         const { oldPassword, newPassword } = req.body;
 
         await changePasswordService(userId, oldPassword, newPassword);
+        clearAuthCookies(res);
 
         return successResponse(
             res,

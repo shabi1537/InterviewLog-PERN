@@ -86,6 +86,19 @@ async function main() {
     await owner.reload();
     assert.equal(await comparePassword('replacement-password', owner.password), true);
     assert.equal(owner.refresh_token, null);
+
+    peer.refresh_token = 'synthetic-api01-refresh';
+    await peer.save();
+    assert.equal((await request('/auth/change-password', peer, 'POST',
+        { oldPassword: password, newPassword: password })).status, 400);
+    const legacyChanged = await request('/auth/change-password', peer, 'POST',
+        { oldPassword: password, newPassword: 'api01-new-password' });
+    assert.equal(legacyChanged.status, 200);
+    assert.ok(legacyChanged.cookies?.includes('access_token='));
+    assert.ok(legacyChanged.cookies?.includes('refresh_token='));
+    await peer.reload();
+    assert.equal(await comparePassword('api01-new-password', peer.password), true);
+    assert.equal(peer.refresh_token, null);
     console.log('USR-02 isolated owner/public profiles, edit restrictions, zero stats and password change passed');
 }
 

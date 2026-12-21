@@ -101,4 +101,18 @@ describe('session client', () => {
     await waitFor(() => expect(store.getState().auth.isAuthenticated).toBe(false))
     expect(Object.keys(store.getState().api.queries)).toHaveLength(0)
   })
+
+  it('does not refresh a session for public verification and recovery errors', async () => {
+    let refreshCalls = 0
+    vi.stubGlobal('fetch', vi.fn(async (request) => {
+      if (request.url.endsWith('/auth/refresh')) refreshCalls++
+      return reply(401, { errorCode: 'TOKEN_EXPIRED' })
+    }))
+    const store = storeForTest()
+    const verification = await store.dispatch(authApi.endpoints.verifyEmail.initiate('invalid-token'))
+    const recovery = await store.dispatch(authApi.endpoints.forgotPassword.initiate({ email: 'nobody@example.invalid' }))
+    expect(verification.isError).toBe(true)
+    expect(recovery.error.status).toBe(401)
+    expect(refreshCalls).toBe(0)
+  })
 })

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { UserNavbar } from '../../../components/UserNavbar/UserNavbar';
 import { useDeleteInterviewExperienceMutation, useGetMySingleExperienceQuery, useGetSingleExperienceOfCollegeQuery } from '../../../services/experienceApi';
+import { apiBaseUrl } from '../../../services/baseApi';
 import { useNavigate, useParams } from 'react-router-dom';
 import { UpdateExperienceLoader } from '../../../components/Loader/UpdateExperienceLoader';
 import { FiFileText } from 'react-icons/fi';
@@ -15,13 +16,15 @@ export const ViewExperience = ({ source = 'mine' }) => {
     const isCollege = source === 'college'
     const [actionError, setActionError] = useState('')
 
-    const { data: ownerResponse, isLoading: ownerLoading, error: ownerError } = useGetMySingleExperienceQuery(id, { skip: isCollege })
-    const { data: collegeResponse, isLoading: collegeLoading, error: collegeError } = useGetSingleExperienceOfCollegeQuery(id, { skip: !isCollege })
+    const { data: ownerResponse, isLoading: ownerLoading, error: ownerError } = useGetMySingleExperienceQuery(id,
+        { skip: isCollege, refetchOnMountOrArgChange: true })
+    const { data: collegeResponse, isLoading: collegeLoading, error: collegeError } = useGetSingleExperienceOfCollegeQuery(id,
+        { skip: !isCollege, refetchOnMountOrArgChange: true })
     const [deleteInterviewExperience, { isLoading: loadingDeleteExp }] = useDeleteInterviewExperienceMutation()
     const experience = isCollege ? collegeResponse?.data : ownerResponse?.data?.experience
     const isLoading = isCollege ? collegeLoading : ownerLoading
     const experienceError = isCollege ? collegeError : ownerError
-    const resumePath = `http://localhost:5000/api/interview-experiences/${isCollege ? 'college/' : ''}${encodeURIComponent(id)}/resume`
+    const resumePath = `${apiBaseUrl.replace(/\/+$/, '')}/interview-experiences/${isCollege ? 'college/' : ''}${encodeURIComponent(id)}/resume`
 
 
 

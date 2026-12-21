@@ -19,6 +19,7 @@ export const Me = () => {
   const friends = useGetMyFriendsQuery()
   const experiences = useGetMyExperiencesQuery(undefined, {
     skip: selectedGridHeader !== 'Experiences',
+    refetchOnMountOrArgChange: true,
   })
   const user = profile.data?.data
   const counts = stats.data?.data
