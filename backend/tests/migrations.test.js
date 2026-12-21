@@ -7,6 +7,7 @@ const { memoryStorage } = require('umzug');
 const migration = require('../migrations/0001-initial-schema');
 const resumeMigration = require('../migrations/0002-interview-resume');
 const chatMigration = require('../migrations/0003-chat-client-message-id');
+const collegeMigration = require('../migrations/0004-college-directory');
 const runner = require('../migrations/runner');
 const normal = require('../scripts/adopt-normal-database');
 
@@ -33,6 +34,9 @@ test('normal adoption target rejects missing, renamed, or redirected configurati
     });
     await assert.rejects(normal.run('adopt', valid), /confirmation is required/);
     await assert.rejects(normal.run('apply', valid), /confirmation is required/);
+    await assert.rejects(normal.run('apply', {
+        ...valid, NORMAL_DB_MIGRATION_CONFIRM: 'I_AUTHORIZE_INTERVIEW_APP_FORWARD_MIGRATIONS',
+    }), /college directory migration confirmation is required/);
 });
 
 async function forwardChanges() {
@@ -50,9 +54,11 @@ async function forwardChanges() {
             if (!indexes.has(table)) indexes.set(table, []);
             indexes.get(table).push({ name: options.name, fields, unique: Boolean(options.unique) });
         },
+        async removeConstraint() {},
     };
-    const sequelize = { transaction: async (callback) => callback('synthetic-transaction') };
-    for (const step of [resumeMigration, chatMigration]) {
+    const sequelize = { transaction: async (callback) => callback('synthetic-transaction'),
+        query: async (sql) => sql.includes('SELECT con.conname') ? [{ name: 'colleges_name_key' }] : [] };
+    for (const step of [resumeMigration, chatMigration, collegeMigration]) {
         await step.up({ context: { queryInterface, sequelize } });
     }
     return { columns, indexes };
@@ -99,7 +105,7 @@ test('MIG-TEST-02 baseline and forward migrations contain every declared applica
         const combined = { ...table.columns, ...forward.columns.get(table.table) };
         assert.deepEqual(Object.keys(combined).sort(), fields, model.name);
     }
-    assert.deepEqual([...forward.columns.keys()].sort(), ['interviews', 'messages']);
+    assert.deepEqual([...forward.columns.keys()].sort(), ['colleges', 'email_verifications', 'interviews', 'messages']);
     assert.deepEqual(Object.keys(forward.columns.get('interviews')).sort(), Object.keys(resumeMigration.columns).sort());
     assert.deepEqual(Object.keys(forward.columns.get('messages')), ['client_message_id']);
 });
@@ -158,7 +164,8 @@ test('MIG-TEST-04 important column types, nullability, defaults and references m
             assert.deepEqual(normalizedType.options, attribute.type.options, `${model.name}.${attribute.field} type options`);
             assert.equal(actual.allowNull, attribute.allowNull, `${model.name}.${attribute.field} nullability`);
             assert.equal(Boolean(actual.primaryKey), Boolean(attribute.primaryKey), `${model.name}.${attribute.field} primary key`);
-            assert.equal(Boolean(actual.unique), Boolean(attribute.unique), `${model.name}.${attribute.field} unique`);
+            if (model.name !== 'College' || attribute.field !== 'name')
+                assert.equal(Boolean(actual.unique), Boolean(attribute.unique), `${model.name}.${attribute.field} unique`);
             assert.deepEqual(actual.references, attribute.references, `${model.name}.${attribute.field} reference`);
             assert.equal(actual.onDelete, attribute.onDelete, `${model.name}.${attribute.field} delete action`);
             assert.equal(actual.onUpdate, attribute.onUpdate, `${model.name}.${attribute.field} update action`);
@@ -298,26 +305,32 @@ test('Umzug records every version and does not reapply them with offline storage
         async addColumn(name, field, definition, options) {
             if (name === 'interviews') {
                 assert.ok(Object.hasOwn(resumeMigration.columns, field));
-            } else {
+            } else if (name === 'messages') {
                 assert.equal(name, 'messages');
                 assert.equal(field, 'client_message_id');
                 assert.equal(definition.type.toString(), declaredModels().Message.rawAttributes.client_message_id.type.toString());
+            } else {
+                assert.ok(['colleges', 'email_verifications'].includes(name));
             }
             assert.equal(definition.allowNull, true);
             assert.equal(options.transaction, 'synthetic-transaction');
             created.push(field);
         },
+        async removeConstraint(name) { assert.equal(name, 'colleges'); },
     };
     const sequelize = {
         getQueryInterface: () => queryInterface,
         transaction: async (callback) => callback('synthetic-transaction'),
+        query: async (sql) => sql.includes('SELECT con.conname') ? [{ name: 'colleges_name_key' }] : [],
     };
     const migrator = runner.createMigrator(sequelize, memoryStorage());
     assert.deepEqual((await migrator.up()).map(({ name }) => name), migrationFiles());
-    assert.deepEqual(created, [...migration.applicationTables, ...Object.keys(resumeMigration.columns), 'client_message_id']);
+    const expected = [...migration.applicationTables, ...Object.keys(resumeMigration.columns), 'client_message_id',
+        ...Object.keys(collegeMigration.collegeColumns), 'college_id'];
+    assert.deepEqual(created, expected);
     assert.deepEqual(forwardIndexes, ['messages_sender_client_message_unique']);
     assert.deepEqual(await migrator.up(), []);
-    assert.deepEqual(created, [...migration.applicationTables, ...Object.keys(resumeMigration.columns), 'client_message_id']);
+    assert.deepEqual(created, expected);
     assert.deepEqual(forwardIndexes, ['messages_sender_client_message_unique']);
 });
 

@@ -50,6 +50,12 @@ class EmailVerification extends Model {
                     type: DataTypes.TEXT,
                     allowNull: false,
                 },
+                college_id: {
+                    type: DataTypes.UUID,
+                    allowNull: true,
+                    references: { model: 'colleges', key: 'id' },
+                    onDelete: 'RESTRICT',
+                },
                 avatar_key: {
                     type: DataTypes.TEXT,
                     allowNull: false,

@@ -4,9 +4,10 @@ const collegeUsersApi = baseApi.injectEndpoints({
     endpoints: (builder) => ({
 
         getCollegePeoples: builder.query({
-            query: () => ({
+            query: (pagination) => ({
                 url:'/college-people',
-                method: 'GET'
+                method: 'GET',
+                params: pagination,
             }),
             providesTags: ['CollegePeoples']
         }),

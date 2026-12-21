@@ -62,13 +62,10 @@ exports.signupSchema = Joi.object({
     stream: Joi.string()
         .required(),
 
-    college_name: Joi.string()
-        .min(2)
-        .max(100)
-        .required()
+    college_id: Joi.string().guid({ version: ['uuidv4'] }).required()
         .messages({
-            "string.empty": "College name is required.",
-            "string.min": "College name must be at least 2 characters."
+            'string.guid': 'Select a valid college.',
+            'any.required': 'Select a college from the directory.',
         }),
 
     avatar_type: Joi.string()

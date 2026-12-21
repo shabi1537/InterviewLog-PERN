@@ -7,6 +7,7 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '..');
 const PASSWORD_HASH = 'TEST_PASSWORD_HASH';
 const REFRESH_TOKEN = 'TEST_REFRESH_TOKEN';
+const OTHER_USER_ID = '22222222-2222-4222-8222-222222222222';
 const plain = (value) => JSON.parse(JSON.stringify(value));
 
 function loadSource(relativePath, dependencies, captured = []) {
@@ -36,7 +37,7 @@ function collegeHarness(friendship = null) {
     const selected = [];
     const logs = [];
     const stored = {
-        id: 'other', full_name: 'Example Student', branch: 'CSE', stream: 'Engineering',
+        id: OTHER_USER_ID, full_name: 'Example Student', branch: 'CSE', stream: 'Engineering',
         start_date: '2022', end_date: '2026', avatar_key: 'default',
         email: 'private@example.invalid', role: 'USER', is_active: true,
         password: PASSWORD_HASH, refresh_token: REFRESH_TOKEN,
@@ -62,7 +63,7 @@ async function collegeResponse(friendship) {
     const { controller, selected, logs } = collegeHarness(friendship);
     const res = response();
     await controller.getSingleMyCollegeUser(
-        { params: { id: 'other' }, user: { id: 'viewer', college_id: 'college' } },
+        { params: { id: OTHER_USER_ID }, user: { id: 'viewer', college_id: 'college' } },
         res,
         (error) => { throw error; },
     );
@@ -82,7 +83,7 @@ test('SEC-TEST-01 college detail cannot serialize password or refresh token', as
 
 test('SEC-TEST-02 college detail keeps display and relationship fields', async () => {
     const result = await collegeResponse({
-        id: 'friendship', status: 'PENDING', sender_id: 'viewer', receiver_id: 'other',
+        id: 'friendship', status: 'PENDING', sender_id: 'viewer', receiver_id: OTHER_USER_ID,
     });
     assert.equal(result.body.data.user.full_name, 'Example Student');
     for (const field of ['id', 'branch', 'stream', 'start_date', 'end_date', 'avatar_key']) {
@@ -90,7 +91,7 @@ test('SEC-TEST-02 college detail keeps display and relationship fields', async (
     }
     assert.deepEqual(plain({ ...result.body.data, user: undefined }), {
         connectionStatus: 'PENDING', friendshipId: 'friendship',
-        senderId: 'viewer', receiverId: 'other', loggedInUserId: 'viewer',
+        senderId: 'viewer', receiverId: OTHER_USER_ID, loggedInUserId: 'viewer',
     });
 });
 

@@ -11,9 +11,14 @@ class College extends Model {
                 },
                 name: {
                     type: DataTypes.TEXT,
-                    unique: true,
                     allowNull: false,
                 },
+                aishe_code: { type: DataTypes.TEXT, allowNull: true },
+                state_name: { type: DataTypes.TEXT, allowNull: true },
+                district_name: { type: DataTypes.TEXT, allowNull: true },
+                institution_category: { type: DataTypes.TEXT, allowNull: true },
+                directory_source: { type: DataTypes.TEXT, allowNull: true },
+                source_survey_year: { type: DataTypes.INTEGER, allowNull: true },
             },
             {
                 sequelize,

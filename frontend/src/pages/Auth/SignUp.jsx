@@ -9,6 +9,7 @@ import {
   specializations,
 } from "../../constants/formOptions";
 import { useSignupMutation } from "../../services/authApi";
+import { CollegeCombobox } from "../../components/Signup/CollegeCombobox";
 import { StyledSelect } from "../../components/Signup/StyledSelect";
 import { GuestNavbar } from "../../components/Navbar/GuestNavbar/GuestNavbar";
 
@@ -32,7 +33,7 @@ export const SignUp = () => {
     email: "",
     password: "",
     confirmPassword: "",
-    collegeName: "",
+    collegeId: "",
     startYear: "",
     endYear: "",
     specialization: "",
@@ -41,6 +42,7 @@ export const SignUp = () => {
   });
 
   const [signup, { isLoading }] = useSignupMutation()
+  const [selectedCollege, setSelectedCollege] = useState(null)
   const [submitError, setSubmitError] = useState("")
   const navigate = useNavigate()
 
@@ -58,6 +60,10 @@ export const SignUp = () => {
     e.preventDefault();
     if (isLoading) return;
     setSubmitError("");
+    if (!selectedCollege || form.collegeId !== selectedCollege.id) {
+      setSubmitError('Choose a college from the directory.');
+      return;
+    }
 
     // 1. Validate passwords
     if (form.password !== form.confirmPassword) {
@@ -70,7 +76,7 @@ export const SignUp = () => {
       email: form.email,
       password: form.password,
       confirm_password: form.confirmPassword, 
-      college_name: form.collegeName,        
+      college_id: selectedCollege.id,
       start_date: form.startYear, 
       end_date: form.endYear,    
       branch: form.branch,
@@ -179,20 +185,10 @@ export const SignUp = () => {
               />
             </div>
 
-            {/* College Name */}
-            <div>
-              <label className="block mb-1 text-sm font-medium">
-                College Name
-              </label>
-              <input
-                type="text"
-                name="collegeName"
-                value={form.collegeName}
-                onChange={handleChange}
-                required
-                className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm focus:outline-none focus:ring-1 focus:ring-indigo-500 shadow-sm"
-              />
-            </div>
+            <CollegeCombobox selected={selectedCollege} onSelect={(college) => {
+              setSelectedCollege(college)
+              setForm((current) => ({ ...current, collegeId: college?.id || '' }))
+            }} />
 
             {/* Start Year */}
             <div>

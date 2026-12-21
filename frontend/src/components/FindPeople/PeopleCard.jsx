@@ -17,16 +17,15 @@ export const PeopleCard = ({ user, onClick, loading }) => {
                 <img
                     src={`/avatars/${user.avatar_key || "default.png"}`}
                     alt={user.full_name}
-                    onClick={() => navigate(`/user/${user.id}`)}
                     className="h-16 w-16 rounded-full object-cover border border-gray-300"
                 />
                 <div className="flex flex-col">
-                    <div
+                    <button type="button"
                         onClick={() => navigate(`/user/${user.id}`)}
-                        className="text-lg font-semibold cursor-pointer text-gray-900 hover:text-gray-700 trasition "
+                        className="text-left text-lg font-semibold cursor-pointer text-gray-900 hover:text-gray-700 transition"
                     >
                         {user.full_name}
-                    </div>
+                    </button>
                     <span className="text-xs text-gray-500">{user.branch}</span>
                 </div>
             </div>

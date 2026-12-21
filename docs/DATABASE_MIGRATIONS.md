@@ -1,5 +1,9 @@
 # Database migration baseline (DB-01B.1)
 
+## Current COL-01 directory migration
+
+After the historical DB-01B baseline and DB-02B adoption below, migration `0004-college-directory.js` was applied to the normal `interview_app` database under separate COL-01 approval. It adds nullable directory metadata and pending-registration college ID, removes college-name uniqueness, and adds AISHE/search indexes. The guarded normal runner now recognizes four ordered versions and requires a new directory-specific confirmation for `apply`. Its preceding three-version statements below describe the earlier checkpoints. See [COLLEGE.md](COLLEGE.md) for the pinned source, exact backup, import and verification results.
+
 This is an **offline implementation** of the schema declared by the current Sequelize models. It is not a verified description of the existing live PostgreSQL database. No database was connected or migrated for DB-01B.1.
 
 ## Declared schema inventory

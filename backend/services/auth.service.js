@@ -34,6 +34,14 @@ exports.signupService = async (userData) => {
     const transaction = await db.sequelize.transaction();
 
     try {
+        const selectedCollege = await College.findByPk(userData.college_id, { transaction });
+        if (!selectedCollege?.aishe_code ||
+            !['colleges', 'universities'].includes(selectedCollege.institution_category)) {
+            const err = new Error('Select an available college from the directory.');
+            err.statusCode = 400;
+            err.errorCode = 'INVALID_COLLEGE';
+            throw err;
+        }
         const existingUser = await User.findOne({
             where: { email },
             transaction
@@ -65,7 +73,8 @@ exports.signupService = async (userData) => {
             stream: userData.stream,
             start_date: userData.start_date,
             end_date: userData.end_date,
-            college_name: userData.college_name.trim(),
+            college_name: selectedCollege.name,
+            college_id: selectedCollege.id,
             avatar_key: userData.avatar_key,
             token: digest,
             expires_at: new Date(Date.now() + 15 * 60 * 1000),
@@ -134,17 +143,20 @@ exports.verifyEmailService = async (token) => {
             throw err;
         }
 
-        // 4- Resolve college
-        let college = await College.findOne({
-            where: { name: verification.college_name },
-            transaction
-        });
-
+        // Old pending rows have only a name. Resolve them only if that name is unambiguous.
+        let college = verification.college_id
+            ? await College.findByPk(verification.college_id, { transaction }) : null;
+        if (!verification.college_id) {
+            const matches = await College.findAll({
+                where: { name: verification.college_name }, limit: 2, transaction,
+            });
+            if (matches.length === 1) college = matches[0];
+        }
         if (!college) {
-            college = await College.create(
-                { name: verification.college_name },
-                { transaction }
-            );
+            const err = new Error('College selection is no longer available. Please contact support.');
+            err.statusCode = 409;
+            err.errorCode = 'COLLEGE_SELECTION_UNAVAILABLE';
+            throw err;
         }
 
         // 5- Create user

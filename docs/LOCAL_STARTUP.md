@@ -1,6 +1,10 @@
 # Local startup and database readiness
 
-## Current normal database state (DB-02B)
+## Current normal database state (COL-01)
+
+Under explicit COL-01 approval, `0004-college-directory.js` was applied to `localhost:5433/interview_app`. The guarded import loaded 54,766 AISHE-derived college and university codes and attached `C-32870` to the existing Maharaja Agrasen Institute of Technology UUID. A fresh backup and a zero-change repeat import dry-run were verified. Signup now requires a directory result. See [COLLEGE.md](COLLEGE.md) for source age, backup hash, search API, and import safety.
+
+## Earlier DB-02B baseline
 
 The locally configured normal target is `interview_app` on `localhost:5433`. DB-02B created a retained custom-format backup, verified a transactional restore into fresh `interviewlog_db02b_restore`, then adopted baseline `0001` and applied forward migrations `0002` and `0003` under separate source-write approval. `SequelizeMeta` contains each version once. All three nullable interview resume columns, nullable `messages.client_message_id`, and the message retry unique index are present. Counts and content digests of existing records in all eight application tables stayed unchanged. The five pre-existing sets of redundant unique constraints were left intact. See [DATABASE_MIGRATIONS.md](DATABASE_MIGRATIONS.md) for backup and recovery details.
 

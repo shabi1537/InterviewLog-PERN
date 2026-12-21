@@ -6,18 +6,7 @@ const { User, Friendship } = db
 
 // Get all users from same college (except me)
 
-exports.getMyCollegeUsersService = async (currentUserId, collegeId) => {
-
-  // All active college users except me
-  const users = await User.findAll({
-    where: {
-      college_id: collegeId,
-      is_active: true,
-      id: { [Op.ne]: currentUserId },
-    },
-    attributes: ['id', 'full_name', 'branch', 'avatar_key'],
-  })
-
+exports.getMyCollegeUsersService = async (currentUserId, collegeId, pagination = {}) => {
   // My friends
   const friendships = await Friendship.findAll({
     where: {
@@ -27,33 +16,24 @@ exports.getMyCollegeUsersService = async (currentUserId, collegeId) => {
         { user_two: currentUserId },
       ],
     },
-    include: [
-      {
-        model: User,
-        as: "userOne",
-        attributes: ["id"],
-      },
-      {
-        model: User,
-        as: "userTwo",
-        attributes: ["id"],
-      },
-    ],
+    attributes: ['user_one', 'user_two'],
   })
 
   // Extract friend IDs
   const friendIds = new Set(
-    friendships.map(f =>
-      f.userOne.id === currentUserId ? f.userTwo.id : f.userOne.id
-    )
+    friendships.map(f => f.user_one === currentUserId ? f.user_two : f.user_one)
   )
 
-  // Non-friend college users
-  const people = users.filter(
-    user => !friendIds.has(user.id)
-  )
-
-  return people
+  return User.findAll({
+    where: {
+      college_id: collegeId,
+      is_active: true,
+      id: { [Op.ne]: currentUserId, ...(friendIds.size ? { [Op.notIn]: [...friendIds] } : {}) },
+    },
+    attributes: ['id', 'full_name', 'branch', 'avatar_key'],
+    order: [['full_name', 'ASC'], ['id', 'ASC']],
+    ...pagination,
+  })
 }
 
 
@@ -72,6 +52,7 @@ exports.getSingleMyCollegeUserService = async (targetUserId, collegeId, currentU
     where: {
       id: targetUserId,
       college_id: collegeId,
+      is_active: true,
     },
     attributes: ['id', 'full_name', 'branch', 'stream', 'start_date', 'end_date', 'avatar_key'],
   })
